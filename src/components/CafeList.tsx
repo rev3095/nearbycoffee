@@ -29,7 +29,7 @@ const SORTS: { key: SortKey; label: string }[] = [
 
 export function Rating({ cafe }: { cafe: Pick<CafeView, 'rating' | 'ratingCount' | 'ratingSource'> }) {
   if (cafe.rating == null) return <span className="rating rating--none">평점 없음</span>
-  const source = { google: 'Google', user: '내 리뷰', sample: '샘플' }[cafe.ratingSource ?? 'sample']
+  const source = { google: 'Google', user: '내 리뷰', shared: '동네 리뷰', sample: '샘플' }[cafe.ratingSource ?? 'sample']
   return (
     <span className="rating">
       <b>★ {cafe.rating.toFixed(1)}</b>
@@ -101,6 +101,7 @@ export default function CafeList({ cafes, counts, filter, sort, cheapestId, onFi
                     )}
                     {c.priceSource === 'brand' && <small>브랜드 참고가</small>}
                     {c.priceSource === 'user' && <small>내가 등록</small>}
+                    {c.priceSource === 'shared' && <small>제보 {c.sharedReports ?? ''}건</small>}
                     {c.priceSource === 'sample' && <small>샘플</small>}
                   </>
                 ) : (

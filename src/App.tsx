@@ -12,6 +12,7 @@ import { applyDiscounts, type Discount } from './lib/discount'
 import { GOOGLE_MAPS_API_KEY, NAVER_MAP_CLIENT_ID, NAVER_SEARCH_ENABLED } from './lib/loaders'
 import { centroid, googleNearby, googleReviews, googleText, naverAreaName, naverSearch } from './lib/search'
 import { useStored } from './lib/store'
+import { fetchSharedPrices, fetchSharedReviews, isShareable, mergeShared, submitPrices, submitReview, type SharedCafe } from './lib/shared'
 import type { Cafe, LatLng, MenuItem, Provider, Review, Temp } from './lib/types'
 import DemoMap from './maps/DemoMap'
 import GoogleMap from './maps/GoogleMap'
@@ -128,18 +129,52 @@ export default function App() {
     }
   }, [selectedId, googleReviewCache])
 
+  /* ── 공유 DB: 여러 사람이 제보한 가격·리뷰 ──
+     DB 가 연결돼 있으면 리뷰는 서버에만 저장하고(중복 방지), 가격은 내 화면엔 바로 반영 + 서버에도 제보한다. */
+  const [shared, setShared] = useState<Record<string, SharedCafe>>({})
+  const [sharedEnabled, setSharedEnabled] = useState(false)
+  const [sharedReviews, setSharedReviews] = useState<Record<string, Review[]>>({})
+
+  const refreshShared = useCallback(async (ids: string[]) => {
+    const list = ids.filter(isShareable)
+    if (!list.length) return
+    try {
+      const r = await fetchSharedPrices(list)
+      setSharedEnabled(r.enabled)
+      setShared((prev) => ({ ...prev, ...r.cafes }))
+    } catch {
+      /* 공유 DB 가 잠시 안 되면 브랜드 참고가·내 가격만으로 동작 */
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshShared(rawCafes.map((c) => c.id))
+  }, [rawCafes, refreshShared])
+
+  const loadSharedReviews = useCallback(async (id: string) => {
+    const r = await fetchSharedReviews(id).catch(() => ({ enabled: false, reviews: [] as Review[] }))
+    if (r.enabled) setSharedReviews((prev) => ({ ...prev, [id]: r.reviews }))
+  }, [])
+
+  useEffect(() => {
+    if (selectedId && sharedEnabled && isShareable(selectedId)) void loadSharedReviews(selectedId)
+  }, [selectedId, sharedEnabled, loadSharedReviews])
+
   const views = useMemo(
     () =>
       rawCafes.map((c) => {
         const withGoogle = googleReviewCache[c.id] ? { ...c, reviews: googleReviewCache[c.id] } : c
+        // 우선순위: 내가 등록 > 공유 제보 > 브랜드 참고가
+        const withShared = mergeShared(withGoogle, shared[c.id])
+        const withSharedReviews = sharedReviews[c.id] ? { ...withShared, reviews: [...sharedReviews[c.id], ...withShared.reviews] } : withShared
         // 추적 중이면 거리는 '지금 내 위치' 기준
-        const view = toView(applyUserData(withGoogle, prices[c.id], userReviews[c.id]), temp, me ?? origin)
+        const view = toView(applyUserData(withSharedReviews, prices[c.id], userReviews[c.id]), temp, me ?? origin)
         // 내 할인수단이 있으면 지도·목록·분석 모두 체감가 기준으로 본다
         if (view.americano == null) return view
         const applied = applyDiscounts(view.americano, view.brandId, discounts)
         return applied.saved > 0 ? { ...view, americano: applied.price, listPrice: view.americano } : view
       }),
-    [rawCafes, googleReviewCache, prices, userReviews, temp, origin, me, discounts],
+    [rawCafes, googleReviewCache, shared, sharedReviews, prices, userReviews, temp, origin, me, discounts],
   )
   const activeDiscounts = discounts.filter((d) => d.active).length
   const nearbyByBrand = useMemo(() => {
@@ -259,15 +294,34 @@ export default function App() {
   const canResearch = moved && !tracking && (provider === 'google' || (provider === 'naver' && NAVER_SEARCH_ENABLED))
   const MapView = provider === 'naver' ? NaverMap : provider === 'google' ? GoogleMap : DemoMap
 
-  const savePrices = (id: string, menus: MenuItem[]) =>
+  const savePrices = (id: string, menus: MenuItem[]) => {
+    // 내 화면엔 즉시 반영하고, 공유 DB 가 있으면 다른 사람에게도 보이도록 제보
     updatePrices((prev) => ({ ...prev, [id]: { menus, updatedAt: new Date().toISOString() } }))
+    const cafe = rawCafes.find((c) => c.id === id)
+    if (!sharedEnabled || !cafe || !isShareable(id)) return
+    submitPrices(id, cafe.name, menus)
+      .then(() => {
+        setStatus({ kind: 'info', text: '가격을 공유했어요. 고마워요!' })
+        return refreshShared([id])
+      })
+      .catch((e: Error) => setStatus({ kind: 'error', text: e.message }))
+  }
   const resetPrices = (id: string) =>
     updatePrices((prev) => {
       const next = { ...prev }
       delete next[id]
       return next
     })
-  const addReview = (id: string, review: Review) => updateUserReviews((prev) => ({ ...prev, [id]: [review, ...(prev[id] ?? [])] }))
+  const addReview = (id: string, review: Review) => {
+    // 공유 DB 가 있으면 서버에만 저장 (내 브라우저에도 넣으면 두 번 보임)
+    if (!sharedEnabled || !isShareable(id)) {
+      updateUserReviews((prev) => ({ ...prev, [id]: [review, ...(prev[id] ?? [])] }))
+      return
+    }
+    submitReview(id, review)
+      .then(() => Promise.all([loadSharedReviews(id), refreshShared([id])]))
+      .catch((e: Error) => setStatus({ kind: 'error', text: e.message }))
+  }
 
   return (
     <div className={`app sheet-${sheet}`}>

@@ -25,11 +25,12 @@ export interface Review {
   rating: number
   text: string
   when?: string
-  source: 'google' | 'user' | 'sample'
+  /** shared = 공유 DB 에 저장된 다른 사람(또는 나)의 리뷰 */
+  source: 'google' | 'user' | 'sample' | 'shared'
 }
 
-/** 가격 출처: brand=프랜차이즈 참고가, user=내가 등록, sample=데모용 가상 데이터, none=미등록 */
-export type PriceSource = 'brand' | 'user' | 'sample' | 'none'
+/** 가격 출처: brand=프랜차이즈 참고가, user=내가 등록, shared=여러 사람 제보 중앙값, sample=데모용 가상 데이터, none=미등록 */
+export type PriceSource = 'brand' | 'user' | 'shared' | 'sample' | 'none'
 
 export interface Cafe extends LatLng {
   id: string
@@ -41,8 +42,11 @@ export interface Cafe extends LatLng {
   priceSource: PriceSource
   rating?: number
   ratingCount?: number
-  ratingSource?: 'google' | 'user' | 'sample'
+  ratingSource?: 'google' | 'user' | 'shared' | 'sample'
   reviews: Review[]
+  /** 공유 가격일 때: 최근 180일 제보 수와 마지막 제보 시각 */
+  sharedReports?: number
+  sharedAt?: string
   /** 구글 지도 상세 페이지 등 외부 링크 */
   link?: string
 }

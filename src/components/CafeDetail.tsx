@@ -49,7 +49,8 @@ const toPrice = (s: string): number | undefined => {
 
 const SOURCE_NOTE: Record<CafeView['priceSource'], string> = {
   brand: `${PRICE_TABLE_AS_OF} · 매장에 따라 다를 수 있어요`,
-  user: '내가 등록한 가격',
+  user: '내가 등록한 가격 · 다른 사람에게도 공유돼요',
+  shared: '동네 사람들이 제보한 가격(최근 180일 중앙값)',
   sample: '데모용 가상 가격',
   none: '아직 등록된 가격이 없어요',
 }
@@ -224,6 +225,7 @@ export default function CafeDetail({
             {cafe.menus.length > 0 && <MenuBoard menus={cafe.menus} temp={temp} />}
             <p className="detail__note">
               {SOURCE_NOTE[cafe.priceSource]}
+              {cafe.priceSource === 'shared' && cafe.sharedReports ? ` · 제보 ${cafe.sharedReports}건` : ''}
               {cafe.priceSource === 'user' && (
                 <button type="button" className="link" onClick={onResetPrices}>
                   등록한 가격 지우기

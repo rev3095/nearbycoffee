@@ -11,12 +11,13 @@ export function useHistory<T>(initial: T) {
   const last = useRef<{ key: string; at: number } | null>(null)
 
   const set = useCallback((next: T | ((prev: T) => T), key?: string) => {
+    // 합칠지 여부는 updater 밖에서 정한다 (StrictMode 는 updater 를 두 번 돌린다)
+    const now = Date.now()
+    const merge = !!key && !!last.current && last.current.key === key && now - last.current.at < 800
+    last.current = key ? { key, at: now } : null
     setS((cur) => {
       const value = typeof next === 'function' ? (next as (p: T) => T)(cur.present) : next
       if (Object.is(value, cur.present)) return cur
-      const now = Date.now()
-      const merge = key && last.current && last.current.key === key && now - last.current.at < 800
-      last.current = key ? { key, at: now } : null
       return {
         past: merge ? cur.past : [...cur.past, cur.present].slice(-200),
         present: value,

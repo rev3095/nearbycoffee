@@ -22,21 +22,66 @@
     "--font-num": "'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace"
   },
   "chunks": {
-    "header": { "label": "헤더", "style": {} },
-    "brand": { "label": "브랜드 로고", "style": {} },
-    "search": { "label": "검색창", "style": {} },
-    "toggles": { "label": "필터 토글", "style": {} },
-    "map": { "label": "지도", "style": {} },
-    "legend": { "label": "지도 범례", "style": {} },
-    "viewtabs": { "label": "보기 탭", "style": {} },
-    "sheet": { "label": "모바일 바텀시트", "style": {} },
-    "summary": { "label": "요약", "style": {} },
-    "cafe-list": { "label": "카페 목록", "style": {} },
-    "cafe-card": { "label": "카페 카드", "style": {} },
-    "cafe-detail": { "label": "카페 상세", "style": {} },
-    "brand-news": { "label": "브랜드 소식", "style": {} },
-    "naver-reviews": { "label": "네이버 후기", "style": {} },
-    "discount": { "label": "할인·결제 안내", "style": {} }
+    "header": {
+      "label": "헤더",
+      "style": {}
+    },
+    "brand": {
+      "label": "브랜드 로고",
+      "style": {}
+    },
+    "search": {
+      "label": "검색창",
+      "style": {}
+    },
+    "toggles": {
+      "label": "필터 토글",
+      "style": {}
+    },
+    "map": {
+      "label": "지도",
+      "style": {}
+    },
+    "legend": {
+      "label": "지도 범례",
+      "style": {}
+    },
+    "viewtabs": {
+      "label": "보기 탭",
+      "style": {}
+    },
+    "sheet": {
+      "label": "모바일 바텀시트",
+      "style": {}
+    },
+    "summary": {
+      "label": "요약",
+      "style": {}
+    },
+    "cafe-list": {
+      "label": "카페 목록",
+      "style": {}
+    },
+    "cafe-card": {
+      "label": "카페 카드",
+      "style": {}
+    },
+    "cafe-detail": {
+      "label": "카페 상세",
+      "style": {}
+    },
+    "brand-news": {
+      "label": "브랜드 소식",
+      "style": {}
+    },
+    "naver-reviews": {
+      "label": "네이버 후기",
+      "style": {}
+    },
+    "discount": {
+      "label": "할인·결제 안내",
+      "style": {}
+    }
   },
   "texts": {}
 }

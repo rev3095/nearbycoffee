@@ -11,7 +11,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 // - 검색(API HUB)   : NAVER_SEARCH_CLIENT_ID / SECRET 둘 다 서버 전용.
 //   배포(Vercel)에서는 api/*.ts 가 서버리스 함수로, 개발 중에는 아래 플러그인이 같은 파일을 실행한다.
 
-/** 개발 서버에서 /api/<name> 요청을 api/<name>.ts 의 GET 핸들러로 연결 (Vercel 과 같은 동작) */
+/** 개발 서버에서 /api/<name> 요청을 api/<name>.ts 의 GET/POST 핸들러로 연결 (Vercel 과 같은 동작) */
 function localApi(): Plugin {
   return {
     name: 'local-api',
@@ -20,8 +20,23 @@ function localApi(): Plugin {
         const m = req.url?.match(/^\/api\/([a-z0-9-]+)(?:\?|$)/)
         if (!m) return next()
         try {
-          const mod = (await server.ssrLoadModule(`/api/${m[1]}.ts`)) as { GET: (r: Request) => Promise<Response> }
-          const response = await mod.GET(new Request(`http://localhost${req.url}`))
+          type Handler = (r: Request) => Promise<Response>
+          const mod = (await server.ssrLoadModule(`/api/${m[1]}.ts`)) as Partial<Record<string, Handler>>
+          const method = req.method ?? 'GET'
+          const handler = mod[method]
+          if (!handler) {
+            res.statusCode = 405
+            return res.end(JSON.stringify({ error: `${method} not allowed` }))
+          }
+          let body: Buffer | undefined
+          if (method !== 'GET' && method !== 'HEAD') {
+            const chunks: Buffer[] = []
+            for await (const c of req) chunks.push(c as Buffer)
+            body = Buffer.concat(chunks)
+          }
+          const headers = new Headers()
+          for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
+          const response = await handler(new Request(`http://localhost${req.url}`, { method, headers, body }))
           res.statusCode = response.status
           response.headers.forEach((v, k) => res.setHeader(k, v))
           res.end(Buffer.from(await response.arrayBuffer()))
@@ -58,7 +73,10 @@ function designEditor(): Plugin {
   const run = (cmd: string, log: string[]) =>
     new Promise<number>((ok) => {
       log.push(`$ ${cmd}`)
-      const p = spawn(cmd, { shell: true, cwd: import.meta.dirname, env: { ...process.env, FORCE_COLOR: '0' } })
+      // 개발 서버의 NODE_ENV=development 가 빌드로 새지 않게 뺀다
+      const { NODE_ENV: _omit, ...env } = process.env
+      void _omit
+      const p = spawn(cmd, { shell: true, cwd: import.meta.dirname, env: { ...env, FORCE_COLOR: '0' } })
       // oxlint-disable-next-line no-control-regex -- ANSI 색 코드 제거
       const add = (b: Buffer) => log.push(b.toString().replace(/\u001b\[[0-9;]*m/g, ''))
       p.stdout.on('data', add)
