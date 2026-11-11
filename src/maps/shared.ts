@@ -1,4 +1,6 @@
+import { brandById } from '../data/franchises'
 import type { CafeView, LatLng } from '../lib/types'
+import './pins.css'
 
 export interface MapProps {
   center: LatLng
@@ -30,10 +32,24 @@ export function pinLabel(c: CafeView, cheapestId?: string): string {
   return c.id === cheapestId ? `최저 ${price}` : price
 }
 
-/** 가격 + 용량을 나눠 담은 가격표 HTML. 값은 숫자와 고정 문구뿐이라 그대로 넣어도 안전하다. */
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!)
+
+/** 지도 이름표: 프랜차이즈는 브랜드 이름, 로컬 커피숍은 가게 이름 */
+export function pinName(c: CafeView): string {
+  return c.category === 'franchise' ? (brandById(c.brandId)?.name ?? c.name) : c.name
+}
+
+/**
+ * 지도 이름표 HTML: 윗줄 가격(+용량), 아랫줄 이름.
+ * 가게 이름은 외부(네이버) 데이터라 반드시 escape 한다.
+ */
 export function pinHtml(c: CafeView, cheapestId?: string): string {
-  const ml = c.ml ? `<i>${c.ml}ml</i>` : ''
-  return `<b>${pinLabel(c, cheapestId)}</b>${ml}`
+  const top =
+    c.americano != null
+      ? `<span class="pin__top">${c.id === cheapestId ? '<em>최저</em>' : ''}<b>${c.americano.toLocaleString('ko-KR')}</b>${c.ml ? `<i>${c.ml}ml</i>` : ''}</span>`
+      : ''
+  return `${top}<span class="pin__name">${escapeHtml(pinName(c))}</span>`
 }
 
 export function pinZ(c: CafeView, selectedId: string | null, cheapestId?: string): number {

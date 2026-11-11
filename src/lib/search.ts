@@ -90,8 +90,10 @@ interface NaverLocalItem {
 
 const stripTags = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&')
 
-async function naverLocalOnce(query: string): Promise<Cafe[]> {
-  const res = await fetch(`/api/naver-local?query=${encodeURIComponent(query)}&display=5`)
+type LocalSort = 'random' | 'comment'
+
+async function naverLocalOnce(query: string, sort: LocalSort = 'random'): Promise<Cafe[]> {
+  const res = await fetch(`/api/naver-local?query=${encodeURIComponent(query)}&display=5&sort=${sort}`)
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as { error?: string }
     throw new Error(body.error ?? `네이버 검색 API 오류 (${res.status}) — 검색 API 키를 확인해 주세요.`)
@@ -108,25 +110,44 @@ async function naverLocalOnce(query: string): Promise<Cafe[]> {
     })
 }
 
+/** 개인 카페가 잘 잡히는 일반 검색어 (브랜드 이름 없음) */
+const LOCAL_WORDS = [
+  '카페',
+  '커피',
+  '개인 카페',
+  '로스터리',
+  '스페셜티 커피',
+  '핸드드립',
+  '에스프레소바',
+  '디저트 카페',
+  '베이커리 카페',
+  '브런치 카페',
+  '조용한 카페',
+  '작은 카페',
+  '테이크아웃 커피',
+  '커피숍',
+]
+
+/** 도로명 주소에서 길 이름만: "서울 마포구 연남로 23" → "연남로" */
+const roadOf = (address?: string) => address?.match(/\s(\S+(?:로|길))\s/)?.[1]
+
 /**
- * 네이버 지역 검색은 한 번에 5곳까지만 돌려주므로,
- * "동네 + 카페/커피/브랜드명" 여러 질의를 모아 중복을 제거한다.
+ * 네이버 지역 검색은 한 번에 5곳까지만 돌려주므로 여러 질의를 모아 중복을 제거한다.
+ * 동네 개인 카페가 프랜차이즈에 묻히지 않도록
+ *  1) 일반 검색어를 '정확도순'과 '리뷰 많은 순' 두 번 조회하고
+ *  2) 첫 결과에 자주 나온 길 이름으로 한 번 더 좁혀 찾은 뒤
+ *  3) 마지막에 브랜드 지점을 채운다.
  */
 export async function naverSearch(area: string): Promise<Cafe[]> {
-  // 브랜드 이름이 없는 일반 검색어를 넉넉히 넣어 동네 개인 카페가 묻히지 않게 한다
-  const general = ['카페', '커피', '로스터리', '테이크아웃 커피', '디저트 카페', '에스프레소바', '핸드드립', '개인 카페', '베이커리 카페', '커피숍'].map(
-    (w) => `${area} ${w}`,
-  )
-  const branded = BRANDS.map((b) => `${area} ${b.name}`)
   const found = new Map<string, Cafe>()
 
-  // 초당 호출 제한(10회)을 넘지 않도록 5개씩 끊어 보낸다
-  const run = async (queries: string[]) => {
+  // 초당 호출 제한을 넘지 않도록 5개씩 끊어 보낸다
+  const run = async (queries: [string, LocalSort][]) => {
     let failed = 0
     let firstError: unknown
     for (let i = 0; i < queries.length; i += 5) {
       if (i > 0) await new Promise((r) => setTimeout(r, 600))
-      const results = await Promise.allSettled(queries.slice(i, i + 5).map(naverLocalOnce))
+      const results = await Promise.allSettled(queries.slice(i, i + 5).map(([q, sort]) => naverLocalOnce(q, sort)))
       for (const x of results) {
         if (x.status === 'fulfilled') for (const c of x.value) found.set(c.id, c)
         else {
@@ -135,16 +156,32 @@ export async function naverSearch(area: string): Promise<Cafe[]> {
         }
       }
     }
-    if (failed === queries.length) throw firstError
+    if (queries.length && failed === queries.length) throw firstError
   }
 
-  await run(general)
+  // 1) 일반 검색어: 정확도순 전부 + 리뷰순은 앞쪽 8개 (호출 수 절약)
+  await run([
+    ...LOCAL_WORDS.map((w): [string, LocalSort] => [`${area} ${w}`, 'random']),
+    ...LOCAL_WORDS.slice(0, 8).map((w): [string, LocalSort] => [`${area} ${w}`, 'comment']),
+  ])
   const anchor = centroid([...found.values()])
+
+  // 2) 자주 나온 길 이름 3개로 골목 단위 재검색
+  const roads = new Map<string, number>()
+  for (const c of found.values()) {
+    const r = roadOf(c.address)
+    if (r) roads.set(r, (roads.get(r) ?? 0) + 1)
+  }
+  const topRoads = [...roads].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([r]) => r)
   await new Promise((r) => setTimeout(r, 600))
-  await run(branded)
+  await run(topRoads.flatMap((r): [string, LocalSort][] => [[`${r} 카페`, 'random'], [`${r} 카페`, 'comment']]))
+
+  // 3) 브랜드 지점
+  await new Promise((r) => setTimeout(r, 600))
+  await run(BRANDS.map((b): [string, LocalSort] => [`${area} ${b.name}`, 'random']))
 
   const all = [...found.values()]
-  // 브랜드 질의는 옆 동네 지점까지 끌어오므로 동네 중심에서 1.5km 안쪽만 남긴다.
+  // 브랜드·길 질의는 옆 동네까지 끌어오므로 동네 중심에서 1.5km 안쪽만 남긴다.
   return anchor ? all.filter((c) => distanceMeters(anchor, c) <= 1500) : all
 }
 

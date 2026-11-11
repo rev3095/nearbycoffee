@@ -17,6 +17,8 @@ export default function NaverMap(props: MapProps) {
   latest.current = props
   const [ready, setReady] = useState(false)
   const [broken, setBroken] = useState(false)
+  // 멀리서 볼 때(줌 15 이하)는 이름표를 접어 가격만 보여 준다
+  const [far, setFar] = useState(false)
   const live = ready && !broken
 
   /** 지도 작업을 안전하게 실행: SDK 가 꺼져 있으면 예외 대신 broken 으로 전환 */
@@ -54,6 +56,7 @@ export default function NaverMap(props: MapProps) {
             const p = map.getCenter() as naver.maps.LatLng
             latest.current.onMove({ lat: p.lat(), lng: p.lng() })
           })
+          naver.maps.Event.addListener(map, 'zoom_changed', (z: number) => setFar(z < 16))
           setReady(true)
         })
       })
@@ -131,7 +134,7 @@ export default function NaverMap(props: MapProps) {
 
   // 네이버 SDK 가 컨테이너에 position: relative 를 덮어써서 높이가 0 이 되므로, 안쪽 div 에 지도를 붙인다
   return (
-    <div className="live-map">
+    <div className={far ? 'live-map is-far' : 'live-map'}>
       <div ref={el} className="live-map__canvas" />
       {broken && (
         <div className="map-fallback" role="alert">
