@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import fileDesign from '../design/design.json'
-import type { ChunkStyle, Design, DesignMessage } from '../design/types'
-import { ColorInput, NumberInput, Row, SelectOrText, Toggle, toHex } from './Fields'
+import { chunkIdOf, chunkPath, type ChunkStyle, type Design, type DesignMessage, type Inspect, type LayerNode } from '../design/types'
+import { ColorInput, NumberInput, Row, SelectOrText, toHex } from './Fields'
+import { LayerTree, filterTree, trailTo } from './LayerTree'
 import { DEVICES, FONT_PRESETS, SHADOW_PRESETS, TEXT_LABELS, TOKEN_GROUPS, tokenMeta, type DeviceId } from './meta'
+import { NodeInspector } from './NodeInspector'
 import { useHistory } from './useHistory'
 
 const DEV = import.meta.env.DEV
@@ -13,7 +15,7 @@ const DRAFT_KEY = 'nearbycoffee:design-draft'
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-type Selection = { kind: 'tokens'; group: string | null; focus?: string } | { kind: 'chunk'; id: string } | { kind: 'text'; key: string }
+type Selection = { kind: 'tokens'; group: string | null; focus?: string } | { kind: 'node'; path: string } | { kind: 'text'; key: string }
 
 function readDraft(): Design | null {
   try {
@@ -29,6 +31,17 @@ function isDesign(v: unknown): v is Design {
   return !!d && typeof d === 'object' && typeof d.tokens === 'object' && typeof d.chunks === 'object' && typeof d.texts === 'object'
 }
 
+const clean = (s: ChunkStyle): ChunkStyle => {
+  const out = { ...s }
+  for (const k of Object.keys(out) as (keyof ChunkStyle)[]) if (out[k] === undefined || out[k] === false) delete out[k]
+  return out
+}
+
+const styleOf = (d: Design, path: string): ChunkStyle => {
+  const id = chunkIdOf(path)
+  return (id ? d.chunks[id]?.style : d.elements?.[path]?.style) ?? {}
+}
+
 export default function Editor() {
   const [saved, setSaved] = useState<Design>(() => clone(fileDesign as Design))
   const h = useHistory<Design>(saved)
@@ -36,10 +49,14 @@ export default function Editor() {
   const dirty = !same(design, saved)
 
   const [sel, setSel] = useState<Selection>({ kind: 'tokens', group: null })
+  const [leftTab, setLeftTab] = useState<'layers' | 'tokens'>('layers')
   const [device, setDevice] = useState<DeviceId>('mobile')
   const [zoom, setZoom] = useState<'fit' | number>('fit')
   const [selectMode, setSelectMode] = useState(true)
   const [present, setPresent] = useState<{ chunks: string[]; texts: Record<string, string> }>({ chunks: [], texts: {} })
+  const [tree, setTree] = useState<LayerNode[]>([])
+  const [info, setInfo] = useState<Inspect | null>(null)
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState<{ text: string; tone?: 'ok' | 'err' } | null>(null)
   const [draft, setDraft] = useState<Design | null>(() => {
@@ -51,6 +68,7 @@ export default function Editor() {
 
   const frame = useRef<HTMLIFrameElement>(null)
   const canvas = useRef<HTMLDivElement>(null)
+  const layersBox = useRef<HTMLDivElement>(null)
   const [canvasSize, setCanvasSize] = useState({ w: 800, h: 600 })
 
   const say = useCallback((text: string, tone?: 'ok' | 'err') => {
@@ -58,20 +76,23 @@ export default function Editor() {
     window.setTimeout(() => setToast((t) => (t?.text === text ? null : t)), 3200)
   }, [])
 
+  const selPath = sel.kind === 'node' ? sel.path : null
+  const trail = useMemo(() => (selPath ? trailTo(tree, selPath) : []), [tree, selPath])
+
   /* ── 미리보기와 통신 ── */
   const send = useCallback((msg: DesignMessage) => frame.current?.contentWindow?.postMessage(msg, location.origin), [])
   const designRef = useRef(design)
   const selectModeRef = useRef(selectMode)
-  const selRef = useRef(sel)
+  const selPathRef = useRef(selPath)
   useLayoutEffect(() => {
     designRef.current = design
     selectModeRef.current = selectMode
-    selRef.current = sel
+    selPathRef.current = selPath
   })
 
   useEffect(() => send({ type: 'design:update', design }), [design, send])
   useEffect(() => send({ type: 'design:mode', select: selectMode }), [selectMode, send])
-  useEffect(() => send({ type: 'design:highlight', chunkId: sel.kind === 'chunk' ? sel.id : null }), [sel, send])
+  useEffect(() => send({ type: 'design:highlight', path: selPath }), [selPath, send])
 
   useEffect(() => {
     const onMsg = (e: MessageEvent<DesignMessage>) => {
@@ -80,16 +101,40 @@ export default function Editor() {
       if (m?.type === 'design:ready') {
         send({ type: 'design:update', design: designRef.current })
         send({ type: 'design:mode', select: selectModeRef.current })
-        send({ type: 'design:highlight', chunkId: selRef.current.kind === 'chunk' ? selRef.current.id : null })
+        send({ type: 'design:highlight', path: selPathRef.current })
       } else if (m?.type === 'design:select') {
-        setSel({ kind: 'chunk', id: m.chunkId })
+        setSel({ kind: 'node', path: m.path })
+        setLeftTab('layers')
       } else if (m?.type === 'design:present') {
         setPresent({ chunks: m.chunks, texts: m.texts })
+      } else if (m?.type === 'design:tree') {
+        setTree(m.nodes)
+      } else if (m?.type === 'design:inspect') {
+        setInfo(m.info)
       }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
   }, [send])
+
+  // 선택된 레이어의 조상을 펼치고 목록에서 보이게
+  useEffect(() => {
+    if (trail.length < 2) return
+    setExpanded((prev) => {
+      const need = trail.slice(0, -1).filter((n) => !prev.has(n.path))
+      if (!need.length) return prev
+      const next = new Set(prev)
+      for (const n of need) next.add(n.path)
+      return next
+    })
+  }, [trail])
+  useEffect(() => {
+    if (!selPath) return
+    requestAnimationFrame(() => {
+      const row = [...(layersBox.current?.querySelectorAll<HTMLElement>('[data-path]') ?? [])].find((r) => r.dataset.path === selPath)
+      row?.scrollIntoView({ block: 'nearest' })
+    })
+  }, [selPath, expanded, leftTab])
 
   /* ── 임시 저장(브라우저) ── */
   useEffect(() => {
@@ -125,13 +170,37 @@ export default function Editor() {
       return { ...d, tokens }
     }, `token:${key}`)
 
-  const setChunk = (id: string, patch: Partial<ChunkStyle>, key: string) =>
+  const nodeName = (path: string) => trailTo(tree, path).at(-1)?.name
+
+  const setNodeStyle = (path: string, patch: Partial<ChunkStyle> | null, key: string) =>
     h.set((d) => {
-      const prev = d.chunks[id] ?? { label: id, style: {} }
-      const style: ChunkStyle = { ...prev.style, ...patch }
-      for (const k of Object.keys(style) as (keyof ChunkStyle)[]) if (style[k] === undefined || style[k] === false) delete style[k]
-      return { ...d, chunks: { ...d.chunks, [id]: { ...prev, style } } }
-    }, `chunk:${id}:${key}`)
+      const id = chunkIdOf(path)
+      if (id) {
+        const prev = d.chunks[id] ?? { label: nodeName(path) ?? id, style: {} }
+        const style = patch ? clean({ ...prev.style, ...patch }) : {}
+        return { ...d, chunks: { ...d.chunks, [id]: { ...prev, style } } }
+      }
+      const elements = { ...(d.elements ?? {}) }
+      const prev = elements[path] ?? { label: nodeName(path), style: {} }
+      const style = patch ? clean({ ...prev.style, ...patch }) : {}
+      const next = { ...prev, style }
+      if (!patch) delete next.text
+      if (!Object.keys(style).length && !next.text) delete elements[path]
+      else elements[path] = next
+      return { ...d, elements }
+    }, `node:${path}:${key}`)
+
+  const setElementText = (path: string, v: string) =>
+    h.set((d) => {
+      const elements = { ...(d.elements ?? {}) }
+      const prev = elements[path] ?? { label: nodeName(path), style: {} }
+      const next = { ...prev }
+      if (v) next.text = v
+      else delete next.text
+      if (!Object.keys(next.style).length && !next.text) delete elements[path]
+      else elements[path] = next
+      return { ...d, elements }
+    }, `text:${path}`)
 
   const setText = (key: string, v: string) =>
     h.set((d) => {
@@ -140,6 +209,15 @@ export default function Editor() {
       else delete texts[key]
       return { ...d, texts }
     }, `text:${key}`)
+
+  const modified = useCallback(
+    (path: string) => {
+      const id = chunkIdOf(path)
+      if (id) return Object.keys(design.chunks[id]?.style ?? {}).length > 0
+      return !!design.elements?.[path]
+    },
+    [design],
+  )
 
   /* ── 상단 버튼 ── */
   const save = useCallback(async () => {
@@ -197,6 +275,12 @@ export default function Editor() {
   }
 
   /* ── 단축키 ── */
+  const exportJsonRef = useRef(exportJson)
+  const trailRef = useRef(trail)
+  useLayoutEffect(() => {
+    exportJsonRef.current = exportJson
+    trailRef.current = trail
+  })
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey
@@ -212,16 +296,18 @@ export default function Editor() {
       } else if (mod && e.key.toLowerCase() === 'y' && !typing) {
         e.preventDefault()
         h.redo()
-      } else if (!mod && !typing && e.key.toLowerCase() === 'v') setSelectMode((s) => !s)
-      else if (!typing && e.key === 'Escape') setSel({ kind: 'tokens', group: null })
+      } else if (typing) return
+      else if (!mod && e.key.toLowerCase() === 'v') setSelectMode((s) => !s)
+      else if (e.key === 'Escape') setSel({ kind: 'tokens', group: null })
+      else if (e.key === 'Enter') {
+        const t = trailRef.current
+        if (e.shiftKey && t.length > 1) setSel({ kind: 'node', path: t[t.length - 2].path })
+        else if (!e.shiftKey && t.at(-1)?.children[0]) setSel({ kind: 'node', path: t.at(-1)!.children[0].path })
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [h, save])
-  const exportJsonRef = useRef(exportJson)
-  useLayoutEffect(() => {
-    exportJsonRef.current = exportJson
-  })
 
   /* ── 저장 안 하고 떠나기 경고 ── */
   useEffect(() => {
@@ -235,9 +321,19 @@ export default function Editor() {
   /* ── 레이어 목록 ── */
   const q = query.trim().toLowerCase()
   const match = (...s: string[]) => !q || s.some((x) => x.toLowerCase().includes(q))
-  const chunkIds = useMemo(() => [...new Set([...Object.keys(design.chunks), ...present.chunks])], [design.chunks, present.chunks])
-  const textKeys = useMemo(() => [...new Set([...Object.keys(TEXT_LABELS), ...Object.keys(design.texts), ...Object.keys(present.texts)])], [design.texts, present.texts])
+  const shownTree = useMemo(() => filterTree(tree, q), [tree, q])
+  const absentChunks = Object.keys(design.chunks).filter((id) => !present.chunks.includes(id) && match(id, design.chunks[id].label))
+  const absentTexts = [...new Set([...Object.keys(TEXT_LABELS), ...Object.keys(design.texts)])].filter((k) => present.texts[k] === undefined && match(k, TEXT_LABELS[k] ?? ''))
+  const orphanElements = Object.keys(design.elements ?? {}).filter((p) => !trailTo(tree, p).length && match(p, design.elements![p].label ?? ''))
   const extraTokens = Object.keys(design.tokens).filter((k) => tokenMeta(k).group === 'etc')
+  const toggle = useCallback((path: string) => setExpanded((prev) => {
+    const next = new Set(prev)
+    if (next.has(path)) next.delete(path)
+    else next.add(path)
+    return next
+  }), [])
+  const selectNode = useCallback((path: string) => setSel({ kind: 'node', path }), [])
+  const hover = useCallback((path: string | null) => send({ type: 'design:hover', path }), [send])
 
   const tokenField = (key: string) => {
     const m = tokenMeta(key)
@@ -282,7 +378,7 @@ export default function Editor() {
         <header className="ed-insp__head">
           <span className="ed-kicker">디자인 토큰</span>
           <h2>{sel.group ? groups[0]?.label : '전체 토큰'}</h2>
-          <p>앱 전체에서 쓰는 색·모양·서체. 바꾸면 모든 화면에 퍼집니다.</p>
+          <p>앱 전체에서 쓰는 색·모양·서체. 바꾸면 모든 화면에 퍼집니다. 미리보기에서 요소를 누르면 그 레이어만 고칠 수 있어요.</p>
         </header>
         {groups.map((g) => (
           <section key={g.id} className="ed-insp__section">
@@ -298,77 +394,32 @@ export default function Editor() {
         )}
       </>
     )
-  } else if (sel.kind === 'chunk') {
-    const id = sel.id
-    const chunk = design.chunks[id] ?? { label: id, style: {} }
-    const s = chunk.style
-    const inDom = present.chunks.includes(id)
-    const set = (k: keyof ChunkStyle) => (v: ChunkStyle[typeof k]) => setChunk(id, { [k]: v }, k)
-    const clear = (k: keyof ChunkStyle) => (s[k] !== undefined ? () => setChunk(id, { [k]: undefined }, k) : undefined)
+  } else if (sel.kind === 'node') {
+    const path = sel.path
+    const node = trail.at(-1)
+    const id = chunkIdOf(path)
+    const textKey = node?.textKey
+    const inDom = id ? present.chunks.includes(id) : !!node
+    const liveText = info?.path === path ? info.text : null
     inspector = (
-      <>
-        <header className="ed-insp__head">
-          <span className="ed-kicker">구역 · {id}</span>
-          <h2>{chunk.label}</h2>
-          <p>{inDom ? '미리보기에서 이 구역만 덮어씁니다. 비워 두면 원래 디자인 그대로.' : '지금 미리보기 화면에는 이 구역이 없어요. 설정은 저장되고, 구역이 나타나면 적용됩니다.'}</p>
-        </header>
-        <section className="ed-insp__section">
-          <h3>채우기</h3>
-          <Row label="배경" onClear={clear('background')}>
-            <ColorInput value={s.background} placeholder="원래대로" onChange={set('background')} />
-          </Row>
-          <Row label="글자색" onClear={clear('color')}>
-            <ColorInput value={s.color} placeholder="원래대로" onChange={set('color')} />
-          </Row>
-          <Row label="불투명도" onClear={clear('opacity')}>
-            <NumberInput value={s.opacity} placeholder={1} min={0} max={1} step={0.05} unit="" onChange={set('opacity')} />
-          </Row>
-        </section>
-        <section className="ed-insp__section">
-          <h3>테두리·모양</h3>
-          <Row label="테두리 색" onClear={clear('borderColor')}>
-            <ColorInput value={s.borderColor} placeholder="원래대로" onChange={set('borderColor')} />
-          </Row>
-          <Row label="테두리 두께" onClear={clear('borderWidth')}>
-            <NumberInput value={s.borderWidth} min={0} max={8} onChange={set('borderWidth')} />
-          </Row>
-          <Row label="모서리" onClear={clear('radius')}>
-            <NumberInput value={s.radius} min={0} max={40} onChange={set('radius')} />
-          </Row>
-          <Row label="안쪽 여백" onClear={clear('padding')}>
-            <NumberInput value={s.padding} min={0} max={64} onChange={set('padding')} />
-          </Row>
-          <Row label="그림자" onClear={clear('shadow')}>
-            <SelectOrText value={s.shadow} options={SHADOW_PRESETS} allowEmpty="원래대로" placeholder="예: 0 2px 8px rgba(0,0,0,.1)" onChange={set('shadow')} />
-          </Row>
-        </section>
-        <section className="ed-insp__section">
-          <h3>글자</h3>
-          <Row label="크기" onClear={clear('fontSize')}>
-            <NumberInput value={s.fontSize} placeholder={15} min={10} max={48} onChange={set('fontSize')} />
-          </Row>
-          <Row label="굵기" onClear={clear('fontWeight')}>
-            <select className="ed-input" value={s.fontWeight ?? ''} onChange={(e) => set('fontWeight')(e.target.value ? Number(e.target.value) : undefined)}>
-              <option value="">원래대로</option>
-              {[300, 400, 500, 600, 700, 800, 900].map((w) => (
-                <option key={w} value={w}>
-                  {w}
-                </option>
-              ))}
-            </select>
-          </Row>
-          <Row label="서체" onClear={clear('fontFamily')}>
-            <SelectOrText value={s.fontFamily} options={FONT_PRESETS} allowEmpty="원래대로" onChange={set('fontFamily')} />
-          </Row>
-        </section>
-        <section className="ed-insp__section">
-          <h3>보이기</h3>
-          <Toggle checked={!!s.hidden} onChange={(v) => set('hidden')(v)} label="이 구역 숨기기" />
-          <button type="button" className="ed-btn ed-btn--ghost ed-wide" disabled={!Object.keys(s).length} onClick={() => h.set((d) => ({ ...d, chunks: { ...d.chunks, [id]: { ...chunk, style: {} } } }))}>
-            이 구역 덮어쓰기 모두 지우기
-          </button>
-        </section>
-      </>
+      <NodeInspector
+        key={path}
+        path={path}
+        node={node ?? (id ? { path, name: design.chunks[id]?.label ?? id, kind: 'chunk', children: [] } : design.elements?.[path] ? { path, name: design.elements[path].label ?? path, kind: 'frame', children: [] } : undefined)}
+        parent={trail.length > 1 ? trail[trail.length - 2] : undefined}
+        info={info}
+        style={styleOf(design, path)}
+        text={textKey ? design.texts[textKey] : design.elements?.[path]?.text}
+        textEditable={!!textKey || liveText !== null || !!design.elements?.[path]?.text}
+        inDom={inDom}
+        onStyle={(patch, key) => setNodeStyle(path, patch, key)}
+        onText={(v) => (textKey ? setText(textKey, v) : setElementText(path, v))}
+        onClearAll={() => {
+          setNodeStyle(path, null, 'clear')
+          if (textKey) setText(textKey, '')
+        }}
+        onSelect={selectNode}
+      />
     )
   } else {
     const key = sel.key
@@ -391,11 +442,20 @@ export default function Editor() {
 
   const changedCount = useMemo(() => {
     let n = 0
-    for (const k of new Set([...Object.keys(design.tokens), ...Object.keys(saved.tokens)])) if (design.tokens[k] !== saved.tokens[k]) n++
-    for (const k of new Set([...Object.keys(design.chunks), ...Object.keys(saved.chunks)])) if (!same(design.chunks[k]?.style ?? {}, saved.chunks[k]?.style ?? {})) n++
-    for (const k of new Set([...Object.keys(design.texts), ...Object.keys(saved.texts)])) if (design.texts[k] !== saved.texts[k]) n++
+    const keys = (a: object = {}, b: object = {}) => new Set([...Object.keys(a), ...Object.keys(b)])
+    for (const k of keys(design.tokens, saved.tokens)) if (design.tokens[k] !== saved.tokens[k]) n++
+    for (const k of keys(design.chunks, saved.chunks)) if (!same(design.chunks[k]?.style ?? {}, saved.chunks[k]?.style ?? {})) n++
+    for (const k of keys(design.elements, saved.elements)) if (!same(design.elements?.[k], saved.elements?.[k])) n++
+    for (const k of keys(design.texts, saved.texts)) if (design.texts[k] !== saved.texts[k]) n++
     return n
   }, [design, saved])
+
+  const layerCount = useMemo(() => {
+    let n = 0
+    const walk = (ns: LayerNode[]) => ns.forEach((x) => (n++, walk(x.children)))
+    walk(tree)
+    return n
+  }, [tree])
 
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -500,86 +560,105 @@ export default function Editor() {
       )}
 
       <div className="ed-main">
-        {/* ───── 왼쪽: 레이어 ───── */}
+        {/* ───── 왼쪽: 레이어 / 토큰 ───── */}
         <aside className="ed-layers">
+          <div className="ed-tabs" role="tablist">
+            <button role="tab" aria-selected={leftTab === 'layers'} className={leftTab === 'layers' ? 'is-on' : ''} onClick={() => setLeftTab('layers')}>
+              레이어 <small>{layerCount}</small>
+            </button>
+            <button role="tab" aria-selected={leftTab === 'tokens'} className={leftTab === 'tokens' ? 'is-on' : ''} onClick={() => setLeftTab('tokens')}>
+              토큰 <small>{Object.keys(design.tokens).length}</small>
+            </button>
+          </div>
           <div className="ed-search">
-            <input className="ed-input" placeholder="레이어 검색" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input className="ed-input" placeholder={leftTab === 'layers' ? '레이어 검색 (이름·경로)' : '토큰 검색'} value={query} onChange={(e) => setQuery(e.target.value)} />
           </div>
-          <div className="ed-layers__scroll">
-            <h3 className="ed-layers__title">
-              <button className={sel.kind === 'tokens' && !sel.group ? 'is-sel' : ''} onClick={() => setSel({ kind: 'tokens', group: null })}>
-                토큰
-              </button>
-            </h3>
-            {TOKEN_GROUPS.map((g) => {
-              const items = g.tokens.filter((t) => match(t.label, t.key, g.label))
-              if (!items.length) return null
-              return (
-                <div key={g.id} className="ed-layer-group">
-                  <button className={`ed-layer ed-layer--group${sel.kind === 'tokens' && sel.group === g.id && !sel.focus ? ' is-sel' : ''}`} onClick={() => setSel({ kind: 'tokens', group: g.id })}>
-                    <span className="ed-layer__icon">▾</span>
-                    {g.label}
-                  </button>
-                  {items.map((t) => {
-                    const v = design.tokens[t.key]
-                    return (
-                      <button
-                        key={t.key}
-                        className={`ed-layer ed-layer--child${sel.kind === 'tokens' && sel.focus === t.key ? ' is-sel' : ''}`}
-                        onClick={() => setSel({ kind: 'tokens', group: g.id, focus: t.key })}
-                      >
-                        {t.kind === 'color' ? (
-                          <span className="ed-chip" style={{ background: toHex(v) ?? v }} />
-                        ) : (
-                          <span className="ed-layer__icon">{t.kind === 'font' ? 'Aa' : t.kind === 'length' ? '◰' : '◫'}</span>
-                        )}
-                        <span className="ed-layer__name">{t.label}</span>
-                        {v !== saved.tokens[t.key] && <span className="ed-mod" title="저장 안 된 변경" />}
-                      </button>
-                    )
-                  })}
+          <div className="ed-layers__scroll" ref={layersBox}>
+            {leftTab === 'layers' ? (
+              <>
+                {tree.length === 0 && <p className="ed-empty">미리보기를 불러오는 중…</p>}
+                <div className="ed-tree">
+                  <LayerTree
+                    nodes={shownTree}
+                    selected={selPath}
+                    expanded={expanded}
+                    forceOpen={!!q}
+                    modified={modified}
+                    onSelect={selectNode}
+                    onToggle={toggle}
+                    onHover={hover}
+                  />
                 </div>
-              )
-            })}
-
-            <h3 className="ed-layers__title">구역</h3>
-            {chunkIds
-              .filter((id) => match(id, design.chunks[id]?.label ?? ''))
-              .map((id) => {
-                const inDom = present.chunks.includes(id)
-                const c = design.chunks[id]
-                const n = Object.keys(c?.style ?? {}).length
-                return (
-                  <button
-                    key={id}
-                    className={`ed-layer${sel.kind === 'chunk' && sel.id === id ? ' is-sel' : ''}${inDom ? '' : ' is-absent'}`}
-                    onClick={() => setSel({ kind: 'chunk', id })}
-                    title={inDom ? id : `${id} — 지금 미리보기에 없음`}
-                  >
-                    <span className="ed-layer__icon">{c?.style.hidden ? '◌' : '▭'}</span>
-                    <span className="ed-layer__name">{c?.label ?? id}</span>
-                    <span className="ed-layer__meta">{n ? `${n}` : ''}</span>
-                    {!same(c?.style ?? {}, saved.chunks[id]?.style ?? {}) && <span className="ed-mod" />}
+                {(absentChunks.length > 0 || absentTexts.length > 0 || orphanElements.length > 0) && (
+                  <>
+                    <h3 className="ed-layers__title">지금 화면에 없음</h3>
+                    {absentChunks.map((id) => (
+                      <button key={id} className={`ed-layer is-absent${selPath === chunkPath(id) ? ' is-sel' : ''}`} onClick={() => selectNode(chunkPath(id))}>
+                        <span className="ed-layer__icon">◇</span>
+                        <span className="ed-layer__name">{design.chunks[id].label}</span>
+                        {modified(chunkPath(id)) && <span className="ed-mod" />}
+                      </button>
+                    ))}
+                    {orphanElements.map((p) => (
+                      <button key={p} className={`ed-layer is-absent${selPath === p ? ' is-sel' : ''}`} onClick={() => selectNode(p)} title={p}>
+                        <span className="ed-layer__icon">#</span>
+                        <span className="ed-layer__name">{design.elements![p].label ?? p}</span>
+                        <span className="ed-mod" />
+                      </button>
+                    ))}
+                    {absentTexts.map((k) => (
+                      <button key={k} className={`ed-layer is-absent${sel.kind === 'text' && sel.key === k ? ' is-sel' : ''}`} onClick={() => setSel({ kind: 'text', key: k })}>
+                        <span className="ed-layer__icon">T</span>
+                        <span className="ed-layer__name">{TEXT_LABELS[k] ?? k}</span>
+                        {design.texts[k] && <span className="ed-mod" />}
+                      </button>
+                    ))}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <h3 className="ed-layers__title">
+                  <button className={sel.kind === 'tokens' && !sel.group ? 'is-sel' : ''} onClick={() => setSel({ kind: 'tokens', group: null })}>
+                    전체 토큰
                   </button>
-                )
-              })}
-
-            <h3 className="ed-layers__title">문구</h3>
-            {textKeys
-              .filter((k) => match(k, TEXT_LABELS[k] ?? '', present.texts[k] ?? ''))
-              .map((k) => (
-                <button
-                  key={k}
-                  className={`ed-layer${sel.kind === 'text' && sel.key === k ? ' is-sel' : ''}${present.texts[k] !== undefined ? '' : ' is-absent'}`}
-                  onClick={() => setSel({ kind: 'text', key: k })}
-                >
-                  <span className="ed-layer__icon">T</span>
-                  <span className="ed-layer__name">{TEXT_LABELS[k] ?? k}</span>
-                  {design.texts[k] !== saved.texts[k] && <span className="ed-mod" />}
-                </button>
-              ))}
+                </h3>
+                {TOKEN_GROUPS.map((g) => {
+                  const items = g.tokens.filter((t) => match(t.label, t.key, g.label))
+                  if (!items.length) return null
+                  return (
+                    <div key={g.id} className="ed-layer-group">
+                      <button className={`ed-layer ed-layer--group${sel.kind === 'tokens' && sel.group === g.id && !sel.focus ? ' is-sel' : ''}`} onClick={() => setSel({ kind: 'tokens', group: g.id })}>
+                        <span className="ed-layer__icon">▾</span>
+                        {g.label}
+                      </button>
+                      {items.map((t) => {
+                        const v = design.tokens[t.key]
+                        return (
+                          <button
+                            key={t.key}
+                            className={`ed-layer ed-layer--child${sel.kind === 'tokens' && sel.focus === t.key ? ' is-sel' : ''}`}
+                            onClick={() => setSel({ kind: 'tokens', group: g.id, focus: t.key })}
+                          >
+                            {t.kind === 'color' ? (
+                              <span className="ed-chip" style={{ background: toHex(v) ?? v }} />
+                            ) : (
+                              <span className="ed-layer__icon">{t.kind === 'font' ? 'Aa' : t.kind === 'length' ? '◰' : '◫'}</span>
+                            )}
+                            <span className="ed-layer__name">{t.label}</span>
+                            {v !== saved.tokens[t.key] && <span className="ed-mod" title="저장 안 된 변경" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })}
+              </>
+            )}
           </div>
-          <p className="ed-layers__foot">회색 = 지금 미리보기 화면에 없는 레이어</p>
+          <p className="ed-layers__foot">
+            {leftTab === 'layers' ? '클릭: 가장 안쪽 요소 · Alt+클릭: 구역 · Shift+Enter: 상위 · Enter: 하위' : '토큰은 앱 전체 색·모양·서체'}
+          </p>
         </aside>
 
         {/* ───── 가운데: 캔버스 ───── */}
@@ -596,7 +675,7 @@ export default function Editor() {
               ))}
             </div>
             <div className="ed-seg" role="group" aria-label="모드">
-              <button className={selectMode ? 'is-on' : ''} onClick={() => setSelectMode(true)} title="클릭으로 구역 선택 (V)">
+              <button className={selectMode ? 'is-on' : ''} onClick={() => setSelectMode(true)} title="클릭으로 레이어 선택 (V)">
                 선택
               </button>
               <button className={!selectMode ? 'is-on' : ''} onClick={() => setSelectMode(false)} title="앱을 실제처럼 조작 (V)">
@@ -615,18 +694,24 @@ export default function Editor() {
               ⟳
             </button>
           </div>
+          {trail.length > 0 && (
+            <nav className="ed-crumbs" aria-label="선택 경로">
+              {trail.map((n, i) => (
+                <span key={n.path}>
+                  {i > 0 && <span className="ed-crumbs__sep">›</span>}
+                  <button className={i === trail.length - 1 ? 'is-cur' : ''} onClick={() => selectNode(n.path)}>
+                    {n.name}
+                  </button>
+                </span>
+              ))}
+            </nav>
+          )}
           <div className="ed-canvas" ref={canvas}>
             <div className="ed-device" style={{ width: dev.w * scale, height: dev.h * scale }}>
               <div className="ed-device__label">
                 {dev.label} · {dev.w}×{dev.h} · {Math.round(scale * 100)}%
               </div>
-              <iframe
-                key={frameKey}
-                ref={frame}
-                title="미리보기"
-                src="/?editor=1"
-                style={{ width: dev.w, height: dev.h, transform: `scale(${scale})` }}
-              />
+              <iframe key={frameKey} ref={frame} title="미리보기" src="/?editor=1" style={{ width: dev.w, height: dev.h, transform: `scale(${scale})` }} />
             </div>
           </div>
         </section>

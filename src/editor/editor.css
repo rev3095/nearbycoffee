@@ -759,3 +759,183 @@ textarea {
     height: 70vh;
   }
 }
+
+/* ── 왼쪽 탭 (레이어 / 토큰) ── */
+.ed-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--ed-line);
+}
+
+.ed-tabs button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  padding: 10px 8px 9px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ed-ink-2);
+  border-bottom: 2px solid transparent;
+}
+
+.ed-tabs button small {
+  font: 500 10px var(--ed-mono);
+  color: var(--ed-ink-3);
+  margin-left: 2px;
+}
+
+.ed-tabs button.is-on {
+  color: var(--ed-ink);
+  border-bottom-color: var(--ed-ink);
+}
+
+/* ── 레이어 나무 ── */
+.ed-tree {
+  padding-top: 4px;
+}
+
+.ed-layer--tree {
+  gap: 4px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  min-height: 26px;
+  user-select: none;
+}
+
+.ed-caret {
+  width: 14px;
+  height: 18px;
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 9px;
+  color: var(--ed-ink-3);
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.ed-caret.is-open {
+  transform: rotate(90deg);
+}
+
+.ed-caret.is-empty {
+  visibility: hidden;
+}
+
+.ed-kind-chunk {
+  font-weight: 700;
+}
+
+.ed-kind-chunk .ed-layer__icon {
+  color: var(--ed-accent);
+}
+
+.ed-kind-text .ed-layer__icon {
+  color: var(--ed-sel);
+}
+
+.ed-badge {
+  font: 600 10px var(--ed-mono);
+  color: var(--ed-sel);
+  background: var(--ed-sel-soft);
+  border-radius: 3px;
+  padding: 0 4px;
+}
+
+.ed-empty {
+  color: var(--ed-ink-3);
+  padding: 8px;
+  margin: 0;
+}
+
+/* ── 선택 경로(빵부스러기) ── */
+.ed-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--ed-line);
+  background: var(--ed-panel);
+  font-size: 12px;
+}
+
+.ed-crumbs button {
+  border: 0;
+  background: none;
+  padding: 1px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--ed-ink-2);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.ed-crumbs button:hover {
+  background: var(--ed-panel-2);
+  color: var(--ed-ink);
+}
+
+.ed-crumbs button.is-cur {
+  color: var(--ed-sel);
+  font-weight: 700;
+}
+
+.ed-crumbs__sep {
+  color: var(--ed-ink-3);
+  margin: 0 1px;
+}
+
+/* ── 인스펙터 머리 ── */
+.ed-path {
+  display: block;
+  margin: 2px 0 6px;
+  font: 500 10.5px/1.4 var(--ed-mono);
+  color: var(--ed-ink-3);
+  word-break: break-all;
+}
+
+.ed-insp__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font: 500 11.5px var(--ed-mono);
+  color: var(--ed-ink-2);
+}
+
+.ed-link {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--ed-sel);
+  font: 600 11.5px var(--ed-body);
+  cursor: pointer;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-link:hover {
+  text-decoration: underline;
+}
+
+.ed-seg--full {
+  display: flex;
+  width: 100%;
+}
+
+.ed-seg--full button {
+  flex: 1;
+  justify-content: center;
+}
+
+.ed-seg button.is-ghost {
+  background: var(--ed-panel-2);
+  color: var(--ed-ink-2);
+}
