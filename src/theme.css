@@ -1,0 +1,705 @@
+/*
+ * 우리동네커피 테마 — 늦은 오후의 재즈 카페.
+ * 종이 메뉴판 + 레코드 슬리브: 평평한 면, 가는 선, 잉크색 글자, 영수증 같은 숫자.
+ * index.css 뒤에 불러와 색·서체·모서리만 다시 정한다.
+ */
+
+:root {
+  --ivory: #f1ece1;
+  --paper: #faf7f0;
+  --cream: #e7dfcf;
+  --line: #cfc4ae;
+  --espresso: #1c1917;
+  --coffee: #262220;
+  --mocha: #6b6258;
+  --latte: #a99c86;
+  --sage: #3c574e;
+  --sage-soft: #dde4da;
+  --terracotta: #b0452b;
+  --terracotta-soft: #f0ddd2;
+  --mustard: #c9982f;
+  --navy: #22354a;
+  --shadow: none;
+  --radius: 6px;
+  --font-body: 'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-head: 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  --font-num: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', monospace;
+}
+
+body {
+  letter-spacing: -0.01em;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+small {
+  color: var(--mocha);
+}
+
+/* 면은 평평하게, 경계는 선으로 */
+.card {
+  border-color: var(--line);
+  box-shadow: none;
+}
+
+.map-wrap {
+  border-radius: 8px;
+  border-color: var(--espresso);
+  box-shadow: none;
+}
+
+.btn {
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.btn--ghost {
+  box-shadow: inset 0 0 0 1px var(--espresso);
+  color: var(--espresso);
+}
+
+.seg,
+.viewtabs {
+  border-radius: 6px;
+  background: transparent;
+  border-color: var(--espresso);
+}
+
+.seg button,
+.viewtabs button {
+  border-radius: 3px;
+}
+
+.seg button[aria-pressed='true'],
+.viewtabs button[aria-selected='true'] {
+  background: var(--espresso);
+  color: var(--paper);
+  box-shadow: none;
+}
+
+.chip,
+.select,
+.search input,
+.cafe__noprice {
+  border-radius: 4px;
+}
+
+.chip[aria-selected='true'] {
+  background: var(--espresso);
+  border-color: var(--espresso);
+}
+
+.chip--local[aria-selected='true'] {
+  background: var(--sage);
+  border-color: var(--sage);
+}
+
+.badge,
+.toast,
+.legend,
+.demo-map__label,
+.group-card {
+  border-radius: 4px;
+}
+
+.toast--loading::before {
+  content: none;
+}
+
+.link {
+  color: var(--espresso);
+  text-decoration-style: solid;
+  text-decoration-thickness: 1px;
+}
+
+/* 숫자는 영수증처럼 */
+.summary__price,
+.cafe__price strong,
+.group-card__min strong,
+.ranking__price strong,
+.ranking__rank,
+.board__price,
+.advisor__option strong,
+.strip__ends {
+  font-family: var(--font-num);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary__price {
+  color: var(--espresso);
+  font-size: 2.1rem;
+}
+
+/* ── 상단: 워드마크 + 돌아가는 레코드 ── */
+
+.topbar {
+  border-bottom: 1px solid var(--espresso);
+}
+
+.brand h1 {
+  font-size: 1.3rem;
+}
+
+.brand p {
+  font-size: 0.74rem;
+  letter-spacing: 0;
+}
+
+.brand__cup {
+  width: 34px;
+  height: 34px;
+  margin-top: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--paper) 0 2px, var(--terracotta) 2.5px 8px, transparent 8.5px),
+    repeating-radial-gradient(circle, #1c1917 0 1.5px, #34302c 1.5px 2.5px);
+  animation: spin 9s linear infinite;
+}
+
+.brand__cup::after,
+.brand__cup i {
+  display: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand__cup {
+    animation: none;
+  }
+}
+
+/* ── 지도 가격표: 가격 + 용량 ── */
+
+.pin {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  border-radius: 4px;
+  border: 1px solid var(--paper);
+  background: var(--espresso);
+  font-family: var(--font-num);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  box-shadow: 0 1px 0 rgba(28, 25, 23, 0.35);
+}
+
+.pin b {
+  font-weight: 600;
+}
+
+.pin i {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.pin--local {
+  background: var(--sage);
+}
+
+/* 가격을 모르는 가게는 작은 점으로만 — 가격표가 가려지지 않게. 고르면 이름표가 펼쳐진다 */
+.pin--unknown {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--espresso);
+  box-shadow: none;
+}
+
+.pin--unknown.pin--local {
+  background: var(--paper);
+  border-color: var(--sage);
+}
+
+.pin--unknown b,
+.pin--unknown::after {
+  display: none;
+}
+
+.pin--unknown.is-selected {
+  width: auto;
+  height: auto;
+  padding: 3px 9px;
+  border-radius: 4px;
+  color: var(--espresso);
+}
+
+.pin--unknown.is-selected b {
+  display: inline;
+}
+
+.dot--unknown {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 2px var(--espresso);
+}
+
+.pin.is-cheapest {
+  background: var(--mustard);
+  color: var(--espresso);
+  border-color: var(--espresso);
+}
+
+.pin.is-selected {
+  outline: 2px solid var(--espresso);
+  outline-offset: 2px;
+}
+
+.dot--cheapest {
+  background: var(--mustard);
+}
+
+.cafe.is-cheapest,
+.ranking__row.is-top {
+  background: var(--paper);
+  border-color: var(--espresso);
+  box-shadow: inset 4px 0 0 var(--mustard);
+}
+
+.cafe__price em {
+  background: var(--mustard);
+  color: var(--espresso);
+  border-radius: 2px;
+  font-weight: 700;
+}
+
+.ranking__row.is-top .ranking__rank {
+  background: var(--mustard);
+  color: var(--espresso);
+}
+
+.cafe__ml {
+  font-family: var(--font-num);
+  font-size: 0.7rem;
+}
+
+/* ── 메뉴판 ── */
+
+.board {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 10px;
+}
+
+.board__item {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  min-width: 0;
+}
+
+.board__item.is-open {
+  grid-column: 1 / -1;
+  border-color: var(--espresso);
+}
+
+.board__item.is-key {
+  border-color: var(--espresso);
+}
+
+.board__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 16px 12px 10px;
+  text-align: left;
+}
+
+.board__name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.board__price {
+  font-size: 1.15rem;
+}
+
+.board__meta {
+  font-size: 0.72rem;
+  color: var(--mocha);
+}
+
+.board__both {
+  font-family: var(--font-num);
+  letter-spacing: -0.04em;
+}
+
+.board__item.is-soldout .board__name,
+.board__item.is-soldout .board__price {
+  color: var(--latte);
+  text-decoration: line-through;
+}
+
+/* 메뉴 왼쪽 위 둥근 태그 */
+.tag {
+  position: absolute;
+  left: -7px;
+  top: -9px;
+  z-index: 1;
+  min-width: 38px;
+  height: 22px;
+  padding: 0 8px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--espresso);
+  font-family: var(--font-num);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  transform: rotate(-4deg);
+}
+
+.tag--new {
+  background: var(--navy);
+}
+
+.tag--hot {
+  background: var(--terracotta);
+}
+
+.tag--sale {
+  background: var(--mustard);
+  color: var(--espresso);
+}
+
+.tag--soldout {
+  background: var(--paper);
+  color: var(--mocha);
+  border-style: dashed;
+}
+
+.recipe {
+  margin: 0 12px 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.recipe__title {
+  margin: 0 0 6px;
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.recipe dl {
+  margin: 0;
+}
+
+.recipe dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--line);
+  font-size: 0.86rem;
+}
+
+.recipe dd {
+  margin: 0;
+  font-family: var(--font-num);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.recipe__tip {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+}
+
+.recipe__note {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  color: var(--mocha);
+}
+
+/* 메뉴 편집: 이름·태그 한 줄, 가격·용량 한 줄 */
+.editor__head {
+  display: none;
+}
+
+.editor__row {
+  grid-template-columns: 1fr 1fr 1fr;
+  padding-bottom: 8px;
+  border-bottom: 1px dotted var(--line);
+}
+
+.editor__row input:first-child {
+  grid-column: 1 / 3;
+}
+
+.editor__row select {
+  grid-column: 3;
+  grid-row: 1;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.editor input,
+.review-form textarea,
+.dform input:not([type='checkbox']),
+.dform select {
+  border-radius: 4px;
+}
+
+/* ── 결제 · 적립 ── */
+
+.advisor__facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.advisor__facts li {
+  background: var(--paper);
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: var(--mocha);
+}
+
+.advisor__facts li.is-yes {
+  color: var(--espresso);
+}
+
+.advisor__facts b {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mocha);
+}
+
+.advisor__options {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.advisor__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  text-align: left;
+}
+
+.advisor__option[aria-checked='true'] {
+  border-color: var(--espresso);
+  box-shadow: inset 4px 0 0 var(--espresso);
+}
+
+.advisor__option.is-best[aria-checked='true'] {
+  box-shadow: inset 4px 0 0 var(--mustard);
+}
+
+.advisor__rank {
+  flex: none;
+  min-width: 34px;
+  padding: 1px 6px;
+  border-radius: 2px;
+  background: var(--cream);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.advisor__option.is-best .advisor__rank {
+  background: var(--mustard);
+}
+
+.advisor__label {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.advisor__label b {
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.advisor__pick {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  background: var(--cream);
+  border-radius: 4px;
+  font-size: 0.86rem;
+}
+
+/* ── 네이버 후기 · 사진 ── */
+
+.buzz__photos {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.buzz__photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--cream);
+  filter: saturate(0.85) contrast(0.97);
+}
+
+.buzz__posts {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+.buzz__posts li {
+  padding: 9px 0;
+  border-top: 1px dotted var(--line);
+}
+
+.buzz__posts a {
+  color: var(--espresso);
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-underline-offset: 3px;
+}
+
+.buzz__posts p {
+  margin: 3px 0;
+  font-size: 0.8rem;
+  color: var(--mocha);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.buzz__posts span {
+  font-size: 0.72rem;
+  color: var(--latte);
+}
+
+/* ── 첫 방문: 내 위치로 볼지 묻는 띠 ── */
+
+.locate-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 10px 14px;
+  background: var(--paper);
+  border: 1px solid var(--espresso);
+  border-radius: 6px;
+  font-size: 0.88rem;
+}
+
+.locate-hint .btn {
+  padding: 6px 12px;
+}
+
+.detail__links .link {
+  font-size: inherit;
+}
+
+/* ── 휴대폰: 상단을 두 줄로 줄이고 지도를 넓힌다 ── */
+
+@media (max-width: 900px) {
+  .topbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .brand {
+    gap: 8px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .brand p {
+    display: none;
+  }
+
+  .brand h1 {
+    font-size: 1.15rem;
+  }
+
+  .brand__cup {
+    width: 26px;
+    height: 26px;
+  }
+
+  .toggles {
+    margin-left: auto;
+  }
+
+  .seg button {
+    padding: 4px 10px;
+  }
+
+  .search .btn {
+    padding: 8px 12px;
+  }
+
+  .layout {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .map-wrap {
+    height: 54vh;
+    min-height: 300px;
+  }
+
+  .locate-hint {
+    flex-wrap: wrap;
+    justify-content: center;
+    width: calc(100% - 24px);
+    text-align: center;
+  }
+}

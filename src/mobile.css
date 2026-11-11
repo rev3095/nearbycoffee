@@ -1,0 +1,264 @@
+/*
+ * 모바일 최적화 (≤ 760px)
+ * - 지도를 화면 전체로, 검색·토글은 지도 위에 얹는다
+ * - 목록/상세는 끌어올리는 바텀시트 (peek → half → full)
+ * - 터치 영역 44px, 입력창 16px(아이폰 확대 방지), 노치·홈바 안전 영역
+ * 데스크톱 레이아웃은 건드리지 않는다.
+ */
+
+.sheet-handle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .app.app {
+    --topbar-h: 118px;
+    --sheet-h: 196px;
+    position: relative;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .app.sheet-half {
+    --sheet-h: 54dvh;
+  }
+
+  .app.sheet-full {
+    --sheet-h: calc(100dvh - 64px - env(safe-area-inset-top));
+  }
+
+  /* ── 상단: 지도 위에 떠 있는 검색 바 ── */
+
+  .app .topbar {
+    position: absolute;
+    inset: 0 0 auto 0;
+    z-index: 600;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 10px;
+    padding: calc(env(safe-area-inset-top) + 8px) 12px 10px;
+    border-bottom: 0;
+    background: linear-gradient(var(--ivory) 72%, rgba(241, 236, 225, 0));
+    pointer-events: none;
+  }
+
+  .app .topbar > * {
+    pointer-events: auto;
+  }
+
+  .app .brand {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .app .brand__cup {
+    transform: scale(0.8);
+    transform-origin: left center;
+  }
+
+  .app .brand h1 {
+    font-size: 1.08rem;
+    white-space: nowrap;
+  }
+
+  .app .brand p {
+    display: none;
+  }
+
+  .app .toggles {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    min-width: 0;
+    margin: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+  }
+
+  .app .toggles::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app .search {
+    grid-column: 1 / -1;
+    order: 0;
+    min-width: 0;
+    max-width: none;
+    gap: 6px;
+  }
+
+  .app .search input {
+    height: 44px;
+    font-size: 16px;
+    background: var(--paper);
+    box-shadow: 0 2px 10px -4px rgba(28, 25, 23, 0.35);
+  }
+
+  .app .search .btn {
+    min-height: 44px;
+    padding: 0 14px;
+    white-space: nowrap;
+  }
+
+  .app .seg {
+    flex: none;
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .app .seg button {
+    white-space: nowrap;
+    min-height: 34px;
+    padding: 0 10px;
+  }
+
+  /* ── 지도: 화면 전체 ── */
+
+  .app .layout {
+    position: absolute;
+    inset: 0;
+    display: block;
+    padding: 0;
+  }
+
+  .app .map-wrap {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .app .toast {
+    top: calc(var(--topbar-h) + env(safe-area-inset-top) + 4px);
+    max-width: calc(100% - 24px);
+  }
+
+  .app .research {
+    bottom: calc(var(--sheet-h) + 14px);
+    transition: bottom 0.28s ease;
+  }
+
+  .app .legend {
+    left: 50%;
+    bottom: calc(var(--sheet-h) + 14px);
+    transform: translateX(-50%);
+    gap: 8px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    transition: bottom 0.28s ease, opacity 0.2s;
+  }
+
+  .app.sheet-half .legend,
+  .app.sheet-full .legend,
+  .app.sheet-full .research {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* 네이버 지도 확대 버튼이 검색 바에 가리지 않게 */
+  .app .live-map__canvas {
+    padding-top: 0;
+  }
+
+  /* ── 바텀시트 ── */
+
+  .app .side {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 700;
+    height: calc(var(--sheet-h) + env(safe-area-inset-bottom));
+    padding: 0 12px calc(env(safe-area-inset-bottom) + 16px);
+    gap: 12px;
+    background: var(--ivory);
+    border-top: 1px solid var(--espresso);
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -10px 30px -18px rgba(28, 25, 23, 0.55);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .app.sheet-peek .side {
+    overflow: hidden;
+  }
+
+  .app .sheet-handle {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: calc(100% + 24px);
+    height: 26px;
+    margin: 0 -12px;
+    padding: 0;
+    border: 0;
+    background: var(--ivory);
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .app .sheet-handle span {
+    width: 42px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--latte);
+  }
+
+  .app .viewtabs button {
+    min-height: 40px;
+  }
+
+  /* 목록·상세의 터치 영역 */
+  .app .cafe,
+  .app .chip,
+  .app .link,
+  .app .news__tab,
+  .app .seg.nreview__tabs button {
+    min-height: 40px;
+  }
+
+  .app .news__tabs {
+    gap: 4px;
+  }
+
+  .app .nreview__photos {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .app .detail__back {
+    min-height: 40px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .app .side,
+  .app .legend,
+  .app .research {
+    transition: none;
+  }
+}
