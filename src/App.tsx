@@ -12,6 +12,7 @@ import { applyDiscounts, type Discount } from './lib/discount'
 import { GOOGLE_MAPS_API_KEY, NAVER_MAP_CLIENT_ID, NAVER_SEARCH_ENABLED } from './lib/loaders'
 import { centroid, googleNearby, googleReviews, googleText, naverAreaName, naverSearch } from './lib/search'
 import { useStored } from './lib/store'
+import { applyEstimate, fetchEstimate, type Estimate } from './lib/estimate'
 import { fetchSharedPrices, fetchSharedReviews, isShareable, mergeShared, submitPrices, submitReview, type SharedCafe } from './lib/shared'
 import type { Cafe, LatLng, MenuItem, Provider, Review, Temp } from './lib/types'
 import DemoMap from './maps/DemoMap'
@@ -160,12 +161,46 @@ export default function App() {
     if (selectedId && sharedEnabled && isShareable(selectedId)) void loadSharedReviews(selectedId)
   }, [selectedId, sharedEnabled, loadSharedReviews])
 
+  /* ── 블로그 추정가: 가격을 모르는 가게의 빈칸을 임시로 채운다 ──
+     가까운 가게 30곳은 미리(5개씩 천천히), 그 밖의 가게는 상세를 열 때 가져온다. */
+  const [estimates, setEstimates] = useState<Record<string, Estimate | null>>({})
+  const estimateAsked = useRef(new Set<string>())
+
+  const loadEstimates = useCallback(async (list: Cafe[]) => {
+    const todo = list.filter((c) => isShareable(c.id) && !estimateAsked.current.has(c.id))
+    for (let i = 0; i < todo.length; i += 5) {
+      const batch = todo.slice(i, i + 5)
+      batch.forEach((c) => estimateAsked.current.add(c.id))
+      const got = await Promise.all(batch.map((c) => fetchEstimate(c).catch(() => null)))
+      setEstimates((prev) => {
+        const next = { ...prev }
+        batch.forEach((c, j) => (next[c.id] = got[j]))
+        return next
+      })
+      if (i + 5 < todo.length) await new Promise((r) => setTimeout(r, 700))
+    }
+  }, [])
+
+  useEffect(() => {
+    const unknown = rawCafes
+      .filter((c) => c.priceSource === 'none' && !shared[c.id]?.menus.length && !prices[c.id])
+      .sort((a, b) => distanceMeters(origin, a) - distanceMeters(origin, b))
+      .slice(0, 30)
+    void loadEstimates(unknown)
+  }, [rawCafes, shared, prices, origin, loadEstimates])
+
+  useEffect(() => {
+    const c = selectedId ? rawCafes.find((x) => x.id === selectedId) : undefined
+    if (c && c.priceSource === 'none') void loadEstimates([c])
+  }, [selectedId, rawCafes, loadEstimates])
+
   const views = useMemo(
     () =>
       rawCafes.map((c) => {
         const withGoogle = googleReviewCache[c.id] ? { ...c, reviews: googleReviewCache[c.id] } : c
         // 우선순위: 내가 등록 > 공유 제보 > 브랜드 참고가
-        const withShared = mergeShared(withGoogle, shared[c.id])
+        // 우선순위: 내가 등록 > 공유 제보 > 브랜드 참고가 > 블로그 추정가
+        const withShared = applyEstimate(mergeShared(withGoogle, shared[c.id]), estimates[c.id])
         const withSharedReviews = sharedReviews[c.id] ? { ...withShared, reviews: [...sharedReviews[c.id], ...withShared.reviews] } : withShared
         // 추적 중이면 거리는 '지금 내 위치' 기준
         const view = toView(applyUserData(withSharedReviews, prices[c.id], userReviews[c.id]), temp, me ?? origin)
@@ -174,7 +209,7 @@ export default function App() {
         const applied = applyDiscounts(view.americano, view.brandId, discounts)
         return applied.saved > 0 ? { ...view, americano: applied.price, listPrice: view.americano } : view
       }),
-    [rawCafes, googleReviewCache, shared, sharedReviews, prices, userReviews, temp, origin, me, discounts],
+    [rawCafes, googleReviewCache, shared, estimates, sharedReviews, prices, userReviews, temp, origin, me, discounts],
   )
   const activeDiscounts = discounts.filter((d) => d.active).length
   const nearbyByBrand = useMemo(() => {
@@ -470,6 +505,7 @@ export default function App() {
               onSavePrices={(menus) => savePrices(selected.id, menus)}
               onResetPrices={() => resetPrices(selected.id)}
               onAddReview={(rv) => addReview(selected.id, rv)}
+              shareEnabled={sharedEnabled}
             />
           ) : (
             <>

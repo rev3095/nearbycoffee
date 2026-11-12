@@ -34,6 +34,7 @@ export function pinClass(c: CafeView, selectedId: string | null, cheapestId?: st
     'pin',
     `pin--${c.category}`,
     tier ? `pin--tier-${tier}` : 'pin--unknown',
+    c.priceSource === 'estimate' ? 'pin--estimate' : '',
     c.id === cheapestId ? 'is-cheapest' : '',
     c.id === selectedId ? 'is-selected' : '',
   ]
@@ -62,7 +63,8 @@ export function pinName(c: CafeView): string {
 export function pinHtml(c: CafeView, cheapestId?: string): string {
   const name = `<span class="pin__name">${escapeHtml(pinName(c))}</span>`
   if (c.americano == null) return name
-  const best = c.id === cheapestId ? '<em>최저</em>' : ''
+  // 블로그 추정가는 ≈ 를 붙여 확정 가격과 구분
+  const best = c.id === cheapestId ? '<em>최저</em>' : c.priceSource === 'estimate' ? '<em>≈</em>' : ''
   const ml = c.ml ? `<i>${c.ml}ml</i>` : ''
   return `${name}<span class="pin__price">${best}<b>${c.americano.toLocaleString('ko-KR')}</b>${ml}</span>`
 }

@@ -8,6 +8,7 @@ import BrandNews from './BrandNews'
 import CafeBuzz from './CafeBuzz'
 import MenuBoard, { TAG_LABEL } from './MenuBoard'
 import PayAdvisor from './PayAdvisor'
+import QuickPrice from './QuickPrice'
 import NaverReviews from './NaverReviews'
 import { Rating } from './CafeList'
 
@@ -23,6 +24,8 @@ interface Props {
   onSavePrices: (menus: MenuItem[]) => void
   onResetPrices: () => void
   onAddReview: (review: Review) => void
+  /** 공유 DB 연결 여부 (한 번 탭 제보 안내 문구용) */
+  shareEnabled?: boolean
 }
 
 interface Row {
@@ -51,6 +54,7 @@ const SOURCE_NOTE: Record<CafeView['priceSource'], string> = {
   brand: `${PRICE_TABLE_AS_OF} · 매장에 따라 다를 수 있어요`,
   user: '내가 등록한 가격 · 다른 사람에게도 공유돼요',
   shared: '동네 사람들이 제보한 가격(최근 180일 중앙값)',
+  estimate: '블로그 추정가 · 확정 가격이 아니에요. 맞는지 알려 주세요',
   sample: '데모용 가상 가격',
   none: '아직 등록된 가격이 없어요',
 }
@@ -151,7 +155,7 @@ export default function CafeDetail({
   onToggleLocalBenefit,
   onOpenDiscounts,
   reviewsLoading,
-  onBack, onSavePrices, onResetPrices, onAddReview }: Props) {
+  onBack, onSavePrices, onResetPrices, onAddReview, shareEnabled = false }: Props) {
   const [editing, setEditing] = useState(false)
   const [shared, setShared] = useState(false)
   const share = async () => {
@@ -201,6 +205,8 @@ export default function CafeDetail({
       </header>
 
 
+      <QuickPrice key={`${cafe.id}-${temp}`} cafe={cafe} temp={temp} shareEnabled={shareEnabled} onSave={onSavePrices} />
+
       <div className="card detail__block">
         <div className="detail__block-head">
           <h3>메뉴판</h3>
@@ -226,6 +232,16 @@ export default function CafeDetail({
             <p className="detail__note">
               {SOURCE_NOTE[cafe.priceSource]}
               {cafe.priceSource === 'shared' && cafe.sharedReports ? ` · 제보 ${cafe.sharedReports}건` : ''}
+              {cafe.priceSource === 'estimate' && cafe.estimate && (
+                <>
+                  {` · 블로그 ${cafe.estimate.count}건${cafe.estimate.latest ? `, 최근 ${cafe.estimate.latest}` : ''} `}
+                  {cafe.estimate.url && (
+                    <a href={cafe.estimate.url} target="_blank" rel="noreferrer" title={cafe.estimate.title}>
+                      근거 글 ↗
+                    </a>
+                  )}
+                </>
+              )}
               {cafe.priceSource === 'user' && (
                 <button type="button" className="link" onClick={onResetPrices}>
                   등록한 가격 지우기

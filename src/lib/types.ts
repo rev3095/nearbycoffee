@@ -30,7 +30,7 @@ export interface Review {
 }
 
 /** 가격 출처: brand=프랜차이즈 참고가, user=내가 등록, shared=여러 사람 제보 중앙값, sample=데모용 가상 데이터, none=미등록 */
-export type PriceSource = 'brand' | 'user' | 'shared' | 'sample' | 'none'
+export type PriceSource = 'brand' | 'user' | 'shared' | 'estimate' | 'sample' | 'none'
 
 export interface Cafe extends LatLng {
   id: string
@@ -47,6 +47,8 @@ export interface Cafe extends LatLng {
   /** 공유 가격일 때: 최근 180일 제보 수와 마지막 제보 시각 */
   sharedReports?: number
   sharedAt?: string
+  /** 블로그 추정가일 때: 근거 글 수, 가장 최근 글 날짜, 대표 근거 글 */
+  estimate?: { count: number; latest?: string; url?: string; title?: string }
   /** 구글 지도 상세 페이지 등 외부 링크 */
   link?: string
 }

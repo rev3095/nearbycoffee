@@ -102,6 +102,7 @@ export default function CafeList({ cafes, counts, filter, sort, cheapestId, onFi
                     {c.priceSource === 'brand' && <small>브랜드 참고가</small>}
                     {c.priceSource === 'user' && <small>내가 등록</small>}
                     {c.priceSource === 'shared' && <small>제보 {c.sharedReports ?? ''}건</small>}
+                    {c.priceSource === 'estimate' && <small>블로그 추정</small>}
                     {c.priceSource === 'sample' && <small>샘플</small>}
                   </>
                 ) : (

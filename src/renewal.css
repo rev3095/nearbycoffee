@@ -262,3 +262,64 @@
 .dform__check input {
   accent-color: var(--coffee);
 }
+
+/* ── 한 번 탭 가격 제보 ── */
+
+.quick {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-style: dashed;
+}
+
+.quick__q {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.quick__q b {
+  font-family: var(--font-num);
+}
+
+.quick__row {
+  display: flex;
+  gap: 8px;
+}
+
+.quick__row .btn {
+  flex: 1;
+}
+
+.quick__chips {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.quick__chips .chip {
+  justify-content: center;
+  font-family: var(--font-num);
+  font-size: 0.82rem;
+  padding: 6px 0;
+}
+
+.quick__custom {
+  display: flex;
+  gap: 6px;
+}
+
+.quick__custom input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.quick__done {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--sage);
+}

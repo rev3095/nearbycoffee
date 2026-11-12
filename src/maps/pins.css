@@ -227,3 +227,14 @@
     transition: none;
   }
 }
+
+/* 블로그 추정가: 같은 가격대 색이지만 점선 + 옅게 (확정 가격과 구분) */
+.map-wrap .pin--estimate {
+  border-style: dashed;
+  border-left-style: solid;
+  --bg: rgba(250, 247, 240, 0.8);
+}
+
+.map-wrap .pin--estimate b {
+  font-weight: 500;
+}
