@@ -423,13 +423,13 @@ export default function App() {
           )}
           <div className="legend" data-chunk="legend">
             <span>
-              <i className="dot dot--franchise" /> 프랜차이즈
+              <i className="dot dot--tier-low" /> 저가
             </span>
             <span>
-              <i className="dot dot--local" /> 로컬
+              <i className="dot dot--tier-mid" /> 중저가
             </span>
             <span>
-              <i className="dot dot--cheapest" /> 최저가
+              <i className="dot dot--tier-high" /> 고가
             </span>
             <span>
               <i className="dot dot--unknown" /> 가격 미등록

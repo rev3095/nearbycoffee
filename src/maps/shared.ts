@@ -14,11 +14,26 @@ export interface MapProps {
   onError: (message: string) => void
 }
 
+/**
+ * 가격대 색 (아메리카노, 선택한 HOT/ICE·내 할인 적용 후 기준)
+ *  - low  초록: ~2,500원  (저가 프랜차이즈 수준)
+ *  - mid  파랑: ~4,000원  (동네 로컬 수준)
+ *  - high 빨강: 4,000원 초과 (고급)
+ */
+export const PRICE_TIERS = { low: 2500, mid: 4000 }
+export type PriceTier = 'low' | 'mid' | 'high'
+
+export function priceTier(price?: number): PriceTier | undefined {
+  if (price == null) return undefined
+  return price <= PRICE_TIERS.low ? 'low' : price <= PRICE_TIERS.mid ? 'mid' : 'high'
+}
+
 export function pinClass(c: CafeView, selectedId: string | null, cheapestId?: string): string {
+  const tier = priceTier(c.americano)
   return [
     'pin',
     `pin--${c.category}`,
-    c.americano == null ? 'pin--unknown' : '',
+    tier ? `pin--tier-${tier}` : 'pin--unknown',
     c.id === cheapestId ? 'is-cheapest' : '',
     c.id === selectedId ? 'is-selected' : '',
   ]
@@ -41,15 +56,15 @@ export function pinName(c: CafeView): string {
 }
 
 /**
- * 지도 이름표 HTML: 윗줄 가격(+용량), 아랫줄 이름.
+ * 지도 이름표 HTML: 윗줄 카페 이름, 아랫줄 가격 + ml. 가격을 모르면 이름만.
  * 가게 이름은 외부(네이버) 데이터라 반드시 escape 한다.
  */
 export function pinHtml(c: CafeView, cheapestId?: string): string {
-  const top =
-    c.americano != null
-      ? `<span class="pin__top">${c.id === cheapestId ? '<em>최저</em>' : ''}<b>${c.americano.toLocaleString('ko-KR')}</b>${c.ml ? `<i>${c.ml}ml</i>` : ''}</span>`
-      : ''
-  return `${top}<span class="pin__name">${escapeHtml(pinName(c))}</span>`
+  const name = `<span class="pin__name">${escapeHtml(pinName(c))}</span>`
+  if (c.americano == null) return name
+  const best = c.id === cheapestId ? '<em>최저</em>' : ''
+  const ml = c.ml ? `<i>${c.ml}ml</i>` : ''
+  return `${name}<span class="pin__price">${best}<b>${c.americano.toLocaleString('ko-KR')}</b>${ml}</span>`
 }
 
 export function pinZ(c: CafeView, selectedId: string | null, cheapestId?: string): number {
