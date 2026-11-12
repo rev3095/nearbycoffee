@@ -22,14 +22,50 @@ function injectScript(src: string, failMessage: string): Promise<void> {
 
 let naverPromise: Promise<void> | null = null
 
+/** 네이버 SDK 가 콘솔에 남기는 인증 오류 문구("Error Code / Error Message: 500 / …")를 잡아 둔다 */
+let naverAuthDetail = ''
+export const naverAuthError = () => naverAuthDetail
+
+function captureNaverConsole() {
+  for (const level of ['info', 'warn', 'error'] as const) {
+    const original = console[level].bind(console)
+    console[level] = (...args: unknown[]) => {
+      const text = args.map(String).join(' ')
+      const m = text.match(/Error Code \/ Error Message:\s*([^,*]+)/)
+      if (m) naverAuthDetail = m[1].trim()
+      original(...args)
+    }
+  }
+}
+
 /** 네이버 지도 SDK 로드. 인증 실패 시 onAuthFail 이 호출된다. */
 export function loadNaver(onAuthFail: () => void): Promise<void> {
   w.navermap_authFailure = onAuthFail
-  naverPromise ??= injectScript(
-    `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(NAVER_MAP_CLIENT_ID)}&submodules=geocoder`,
-    '네이버 지도 스크립트를 불러오지 못했어요.',
-  )
+  if (!naverPromise) {
+    captureNaverConsole()
+    naverPromise = injectScript(
+      `https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=${encodeURIComponent(NAVER_MAP_CLIENT_ID)}&submodules=geocoder`,
+      '네이버 지도 스크립트를 불러오지 못했어요.',
+    )
+  }
   return naverPromise
+}
+
+/**
+ * 네이버 인증 서버가 가끔 일시적 500 을 돌려준다. 그럴 땐 페이지를 한 번 자동으로 다시 연다.
+ * 무한 새로고침을 막으려고 10분 안에 2번까지만.
+ */
+export function shouldAutoRetryNaver(): boolean {
+  const KEY = 'wdc:naver-retry'
+  try {
+    const now = Date.now()
+    const tries = (JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as number[]).filter((t) => now - t < 600_000)
+    if (tries.length >= 2) return false
+    sessionStorage.setItem(KEY, JSON.stringify([...tries, now]))
+    return true
+  } catch {
+    return false
+  }
 }
 
 let googlePromise: Promise<void> | null = null

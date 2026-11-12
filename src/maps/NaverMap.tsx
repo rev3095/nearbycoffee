@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadNaver } from '../lib/loaders'
+import { loadNaver, naverAuthError, shouldAutoRetryNaver } from '../lib/loaders'
 import { pinClass, pinHtml, pinZ, type MapProps } from './shared'
 
 /**
@@ -19,6 +19,7 @@ export default function NaverMap(props: MapProps) {
   const [broken, setBroken] = useState(false)
   // 멀리서 볼 때(줌 15 이하)는 이름표를 접어 가격만 보여 준다
   const [far, setFar] = useState(false)
+  const [retrying, setRetrying] = useState(false)
   const live = ready && !broken
 
   /** 지도 작업을 안전하게 실행: SDK 가 꺼져 있으면 예외 대신 broken 으로 전환 */
@@ -34,8 +35,18 @@ export default function NaverMap(props: MapProps) {
     let dead = false
     loadNaver(() => {
       setBroken(true)
+      // 일시적 서버 오류(5xx)면 잠시 뒤 자동으로 한 번 더 시도
+      const detail = naverAuthError()
+      const transient = !detail || /^5\d\d/.test(detail)
+      if (transient && shouldAutoRetryNaver()) {
+        setRetrying(true)
+        setTimeout(() => location.reload(), 1500)
+        return
+      }
       latest.current.onError(
-        `네이버 지도 인증에 실패했어요. 잠시 후 새로고침해 보고, 계속되면 Client ID 와 콘솔의 "Web 서비스 URL"(${location.origin})을 확인해 주세요.`,
+        transient
+          ? '네이버 지도 서버가 잠시 응답하지 않아요. 잠시 후 다시 시도해 주세요.'
+          : `네이버 지도 인증에 실패했어요 (${detail}). 콘솔의 Client ID 와 "Web 서비스 URL"(${location.origin})을 확인해 주세요.`,
       )
     })
       .then(() => {
@@ -138,8 +149,11 @@ export default function NaverMap(props: MapProps) {
       <div ref={el} className="live-map__canvas" />
       {broken && (
         <div className="map-fallback" role="alert">
-          <p>네이버 지도를 불러오지 못했어요.</p>
-          <p className="map-fallback__sub">목록과 가격 분석은 그대로 볼 수 있어요.</p>
+          <p>{retrying ? '네이버 지도를 다시 불러오는 중…' : '네이버 지도를 불러오지 못했어요.'}</p>
+          <p className="map-fallback__sub">
+            {retrying ? '네이버 서버가 잠시 응답하지 않아 한 번 더 시도해요.' : '목록과 가격 분석은 그대로 볼 수 있어요.'}
+            {!retrying && naverAuthError() && <small> (오류: {naverAuthError()})</small>}
+          </p>
           <button type="button" className="btn" onClick={() => location.reload()}>
             다시 시도
           </button>
