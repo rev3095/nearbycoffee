@@ -224,7 +224,7 @@ export default function App() {
     return count
   }, [views])
   // 모바일 바텀시트 단계 (데스크톱에서는 무시됨). 가게를 고르면 반쯤 올라온다.
-  const [sheet, setSheet] = useState<SheetLevel>('peek')
+  const [sheet, setSheet] = useState<SheetLevel>(() => (tab === 'near' ? 'peek' : 'half'))
   const selectCafe = useCallback((id: string) => {
     setTab('near')
     setSelectedId(id)
@@ -522,6 +522,7 @@ export default function App() {
                 onSelectCafe={selectCafe}
                 onOpenLocal={openLocalHit}
                 onPickArea={pickArea}
+                onActive={() => setSheet((s) => (s === 'peek' ? 'half' : s))}
               />
             </Suspense>
           ) : tab === 'brands' ? (

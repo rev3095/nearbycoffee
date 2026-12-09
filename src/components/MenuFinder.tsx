@@ -33,6 +33,8 @@ interface Props {
   onSelectCafe: (id: string) => void
   onOpenLocal: (hit: LocalHit) => void
   onPickArea: (area: string) => void
+  /** 검색·입력을 시작했을 때 (모바일 시트를 올리는 데 쓴다) */
+  onActive?: () => void
 }
 
 const ago = (iso: string) => {
@@ -43,7 +45,7 @@ const ago = (iso: string) => {
 /** 신메뉴 기사 제목에서 맛 키워드 하나 뽑기 (바로 검색으로 이어지게) */
 const keywordIn = (title: string) => KEYWORDS.find((k) => k.words.some((w) => title.includes(w)))?.key
 
-export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCafe, onOpenLocal, onPickArea }: Props) {
+export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCafe, onOpenLocal, onPickArea, onActive }: Props) {
   const [input, setInput] = useState('')
   const [q, setQ] = useState('')
   const [cat, setCat] = useState<MenuCat | 'all'>('all')
@@ -117,6 +119,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
     setQ(t)
     setLimit(12)
     setOnlyFav(false)
+    onActive?.()
   }
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
@@ -137,6 +140,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
             onChange={(e) => setInput(e.target.value)}
             placeholder="말차라떼, 딸기, 소금빵…"
             aria-label="먹고 싶은 메뉴 검색"
+            onFocus={() => onActive?.()}
             enterKeyHint="search"
           />
           {input && (
