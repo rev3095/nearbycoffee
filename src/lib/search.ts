@@ -101,13 +101,14 @@ async function naverLocalOnce(query: string, sort: LocalSort = 'random'): Promis
   const data = (await res.json()) as { items?: NaverLocalItem[] }
   return (data.items ?? [])
     .filter((it) => /카페|커피/.test(it.category) || matchBrand(stripTags(it.title)))
-    .map((it) => {
-      const name = stripTags(it.title)
-      // mapx/mapy 는 WGS84 좌표. 기존 API 는 10^7 을 곱한 정수로 주므로 둘 다 처리한다.
-      const deg = (v: string) => (Math.abs(Number(v)) > 1000 ? Number(v) / 1e7 : Number(v))
-      const pos = { lat: deg(it.mapy), lng: deg(it.mapx) }
-      return baseCafe(`n:${name}|${it.mapx}|${it.mapy}`, name, pos, it.roadAddress || it.address)
-    })
+    .map((it) => naverItemToCafe(stripTags(it.title), it.mapx, it.mapy, it.roadAddress || it.address))
+}
+
+/** 네이버 지역 검색 한 건 → 가게. (메뉴 찾기의 동네 검색 결과도 같은 ID 로 만들어 지도와 겹치지 않게 한다) */
+export function naverItemToCafe(name: string, mapx: string, mapy: string, address?: string): Cafe {
+  // mapx/mapy 는 WGS84 좌표. 기존 API 는 10^7 을 곱한 정수로 주므로 둘 다 처리한다.
+  const deg = (v: string) => (Math.abs(Number(v)) > 1000 ? Number(v) / 1e7 : Number(v))
+  return baseCafe(`n:${name}|${mapx}|${mapy}`, name, { lat: deg(mapy), lng: deg(mapx) }, address)
 }
 
 /** 개인 카페가 잘 잡히는 일반 검색어 (브랜드 이름 없음) */

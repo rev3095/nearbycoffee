@@ -1,0 +1,288 @@
+/* 메뉴 찾기 — 검색 먼저, 한 손으로 누르기 쉽게 (터치 영역 44px, 입력 16px) */
+
+.menuf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menuf__hero {
+  padding: 14px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: linear-gradient(160deg, #fbf3ee, var(--paper) 60%);
+}
+
+.menuf__hero h2 {
+  font-size: 1.1rem;
+}
+
+.menuf__search {
+  position: relative;
+  display: flex;
+  gap: 6px;
+}
+
+.menuf__search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 36px 0 14px;
+  border-radius: 10px;
+  border: 1.5px solid var(--espresso);
+  background: #fff;
+  font-size: 16px;
+}
+
+.menuf__search .btn {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.menuf__clear {
+  position: absolute;
+  right: 74px;
+  top: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--mocha);
+  font-size: 1.1rem;
+}
+
+.menuf__chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.menuf__chips::-webkit-scrollbar {
+  display: none;
+}
+
+.menuf__regions .menuf__chips {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.menuf .chip {
+  flex: none;
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.menuf__kw[aria-selected='true'] {
+  background: var(--terracotta);
+  border-color: var(--terracotta);
+  color: #fff;
+}
+
+.menuf__kw span {
+  color: var(--terracotta);
+}
+
+.menuf__kw[aria-selected='true'] span {
+  color: inherit;
+}
+
+.menuf__where {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.86rem;
+}
+
+.menuf__regions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.menuf__regions h4 {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  color: var(--mocha);
+}
+
+.menuf__regions .detail__note {
+  margin: 0;
+}
+
+.menuf__bar {
+  position: sticky;
+  top: 26px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0;
+  background: var(--ivory);
+}
+
+.menuf__cats {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.menuf__cats::-webkit-scrollbar {
+  display: none;
+}
+
+.menuf__sort {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.menuf__block {
+  padding: 12px 14px;
+}
+
+.menuf__block h3 {
+  font-size: 0.98rem;
+  margin-bottom: 4px;
+}
+
+.menuf__block h3 small {
+  font-weight: 400;
+  font-size: 0.78rem;
+}
+
+.menuf__list,
+.menuf__news {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.menuf__item {
+  display: flex;
+  align-items: stretch;
+}
+
+.menuf__list li {
+  border-bottom: 1px dashed var(--line);
+}
+
+.menuf__list li:last-child {
+  border-bottom: 0;
+}
+
+.menuf__row {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  text-align: left;
+}
+
+.menuf__row:disabled {
+  cursor: default;
+}
+
+.menuf__row:disabled .menuf__main b {
+  color: var(--mocha);
+}
+
+.menuf__main,
+.menuf__side {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.menuf__main b {
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuf__side {
+  flex: none;
+  align-items: flex-end;
+}
+
+.menuf__side b {
+  font-family: var(--font-num);
+  font-size: 0.92rem;
+}
+
+.menuf__noprice {
+  font-family: var(--font-body) !important;
+  font-weight: 400;
+  font-size: 0.78rem !important;
+  color: var(--mocha);
+}
+
+.menuf__heart {
+  flex: none;
+  width: 44px;
+  font-size: 1.15rem;
+  color: var(--latte);
+}
+
+.menuf__heart.is-on {
+  color: var(--terracotta);
+}
+
+.menuf__more {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 42px;
+}
+
+.menuf__news li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.menuf__news a {
+  color: var(--espresso);
+  text-decoration: none;
+}
+
+.menuf__news a b {
+  color: var(--terracotta);
+  margin-right: 2px;
+}
+
+.menuf__news span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--mocha);
+}
+
+.menuf .menuf__mini {
+  min-height: 26px;
+  padding: 2px 10px;
+  font-size: 0.75rem;
+}
+
+.menuf__fallback {
+  padding: 24px;
+  text-align: center;
+  color: var(--mocha);
+}

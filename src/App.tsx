@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import BrandRanking from './components/BrandRanking'
 import CafeDetail from './components/CafeDetail'
 import CafeList, { type Filter } from './components/CafeList'
@@ -10,7 +10,8 @@ import { DEMO_CENTER, SAMPLE_CAFES } from './data/sampleCafes'
 import { analyze, applyUserData, distanceMeters, sortCafes, toView, type PriceOverride, type SortKey } from './lib/cafe'
 import { applyDiscounts, type Discount } from './lib/discount'
 import { GOOGLE_MAPS_API_KEY, NAVER_MAP_CLIENT_ID, NAVER_SEARCH_ENABLED } from './lib/loaders'
-import { centroid, googleNearby, googleReviews, googleText, naverAreaName, naverSearch } from './lib/search'
+import { centroid, googleNearby, googleReviews, googleText, naverAreaName, naverItemToCafe, naverSearch } from './lib/search'
+import type { LocalHit } from './lib/menu'
 import { useStored } from './lib/store'
 import { applyEstimate, fetchEstimate, type Estimate } from './lib/estimate'
 import { fetchSharedPrices, fetchSharedReviews, isShareable, mergeShared, submitPrices, submitReview, type SharedCafe } from './lib/shared'
@@ -24,6 +25,9 @@ const PROVIDERS: { key: Provider; label: string; enabled: boolean; hint: string 
   { key: 'google', label: '구글', enabled: Boolean(GOOGLE_MAPS_API_KEY), hint: '.env.local 에 구글 지도 API 키가 필요해요' },
   { key: 'demo', label: '데모', enabled: true, hint: '샘플 데이터로 둘러보기' },
 ]
+
+// 메뉴 찾기는 탭을 열 때만 내려받는다 (첫 화면 용량에 포함되지 않음)
+const MenuFinder = lazy(() => import('./components/MenuFinder'))
 
 const DEFAULT_AREA = '연남동'
 
@@ -61,11 +65,13 @@ export default function App() {
   const [localBenefits, updateLocalBenefits] = useStored<Record<string, LocalBenefits>>('wdc:benefits', {})
   // 첫 방문에는 기본 동네를 보여 주면서 내 위치로 볼지 한 번 묻는다
   const [askedLocation, setAskedLocation] = useStored<boolean>('wdc:asked-location', false)
-  const [tab, setTab] = useState<'near' | 'brands' | 'discounts'>(() => {
-    // ?tab=brands 처럼 주소로 바로 열 수 있다
+  const [tab, setTab] = useState<'near' | 'menu' | 'brands' | 'discounts'>(() => {
+    // ?tab=menu 처럼 주소로 바로 열 수 있다
     const t = new URLSearchParams(location.search).get('tab')
-    return t === 'brands' || t === 'discounts' ? t : 'near'
+    return t === 'brands' || t === 'discounts' || t === 'menu' ? t : 'near'
   })
+  // 지금 보고 있는 동네 이름 (메뉴 찾기의 동네 검색 기준)
+  const [area, setArea] = useState(DEFAULT_AREA)
   // 구글 리뷰는 정책상 저장하지 않고, 이번 방문 동안만 메모리에 둔다.
   const [googleReviewCache, setGoogleReviewCache] = useState<Record<string, Review[]>>({})
   const [reviewsLoading, setReviewsLoading] = useState(false)
@@ -224,6 +230,19 @@ export default function App() {
     setSelectedId(id)
     setSheet((s) => (s === 'peek' ? 'half' : s))
   }, [])
+  // 메뉴 찾기에서 고른 지역으로 지도·목록까지 옮긴다
+  const pickArea = (a: string) => {
+    if (provider !== 'naver' || !NAVER_SEARCH_ENABLED) return
+    setArea(a)
+    void run(`${a} 커피숍을 찾는 중…`, () => naverSearch(a))
+  }
+  // 메뉴 찾기의 동네 카페 결과를 지도에 올리고 상세를 연다
+  const openLocalHit = (h: LocalHit) => {
+    const cafe = naverItemToCafe(h.name, h.mapx, h.mapy, h.address)
+    setRawCafes((prev) => (prev.some((c) => c.id === cafe.id) ? prev : [...prev, cafe]))
+    setCenter({ lat: cafe.lat, lng: cafe.lng })
+    selectCafe(cafe.id)
+  }
   // 탭을 바꾸면 내용이 보이도록 시트를 올린다
   const openTab = (t: typeof tab) => {
     setTab(t)
@@ -252,7 +271,10 @@ export default function App() {
     const q = query.trim()
     if (!q) return
     if (provider === 'google') void run(`"${q}" 커피숍을 찾는 중…`, () => googleText(q))
-    else if (provider === 'naver' && NAVER_SEARCH_ENABLED) void run(`"${q}" 커피숍을 찾는 중…`, () => naverSearch(q))
+    else if (provider === 'naver' && NAVER_SEARCH_ENABLED) {
+      setArea(q)
+      void run(`"${q}" 커피숍을 찾는 중…`, () => naverSearch(q))
+    }
     else setStatus({ kind: 'info', text: '동네 검색은 네이버 검색 API 키 또는 구글 지도 API 키를 연결하면 쓸 수 있어요.' })
   }
 
@@ -261,6 +283,8 @@ export default function App() {
     if (provider === 'naver' && NAVER_SEARCH_ENABLED) {
       const area = await naverAreaName(pos)
       if (!area) return setStatus({ kind: 'error', text: '이 위치의 동네 이름을 알 수 없어요. 검색창에 동네 이름을 입력해 주세요.' })
+      // "마포구 연남동" → 동 이름만 메뉴 검색 기준으로
+      setArea(area.split(' ').pop() ?? area)
       return run(`${area} 커피숍을 찾는 중…`, () => naverSearch(area), pos)
     }
     setCenter(pos)
@@ -478,6 +502,9 @@ export default function App() {
             <button type="button" role="tab" aria-selected={tab === 'near'} onClick={() => openTab('near')}>
               내 동네
             </button>
+            <button type="button" role="tab" aria-selected={tab === 'menu'} onClick={() => openTab('menu')}>
+              메뉴 찾기
+            </button>
             <button type="button" role="tab" aria-selected={tab === 'brands'} onClick={() => openTab('brands')}>
               브랜드 비교
             </button>
@@ -485,7 +512,19 @@ export default function App() {
               내 할인{activeDiscounts > 0 && <small>{activeDiscounts}</small>}
             </button>
           </div>
-          {tab === 'brands' ? (
+          {tab === 'menu' ? (
+            <Suspense fallback={<p className="menuf__fallback">메뉴 찾기를 여는 중…</p>}>
+              <MenuFinder
+                area={area}
+                origin={me ?? origin}
+                cafes={views}
+                liveSearch={provider === 'naver' && NAVER_SEARCH_ENABLED}
+                onSelectCafe={selectCafe}
+                onOpenLocal={openLocalHit}
+                onPickArea={pickArea}
+              />
+            </Suspense>
+          ) : tab === 'brands' ? (
             <BrandRanking temp={temp} discounts={discounts} nearby={nearbyByBrand} onOpenDiscounts={() => setTab('discounts')} />
           ) : tab === 'discounts' ? (
             <DiscountPanel discounts={discounts} onChange={updateDiscounts} />
