@@ -22,6 +22,7 @@ const clean = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').re
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, '')
 
 /** 카페·디저트 계열만 (음식점·술집 제외) */
+const GENERIC = /^(카페|커피|cafe|coffee|로스터스|베이커리|디저트|.{1,6}점)$/i
 const CAFE_CATEGORY = /카페|커피|디저트|베이커리|제과|케이크|도넛|와플|아이스크림|빙수|찻집|전통차|브런치/
 
 export async function GET(request: Request): Promise<Response> {
@@ -49,15 +50,21 @@ export async function GET(request: Request): Promise<Response> {
       .flatMap((r) => r.items ?? [])
       .filter((it) => CAFE_CATEGORY.test(it.category))
       .filter((it) => {
-        const key = `${it.title}|${it.mapx}|${it.mapy}`
+        // 같은 가게가 좌표만 조금 달리 두 번 잡히는 경우가 있어 이름으로 묶는다
+        const key = normalize(clean(it.title))
         if (seen.has(key)) return false
         seen.add(key)
         return true
       })
       .map((it) => {
         const name = clean(it.title)
-        // 가게 이름의 첫 단어가 들어간 블로그 글 수 = 이 키워드로 얼마나 언급되는지
-        const core = normalize(name.split(/\s+/)[0])
+                // '카페', '커피', '○○점' 같은 흔한 말은 빼고 남은 고유 이름으로 센다 ("카페 세온" → "세온")
+        const core = normalize(
+          name
+            .split(/\s+/)
+            .filter((t) => !GENERIC.test(t))
+            .join(''),
+        )
         const hits = core.length >= 2 ? posts.filter((p) => p.text.includes(core)) : []
         return {
           name,
