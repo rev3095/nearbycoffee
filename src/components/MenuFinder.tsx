@@ -71,7 +71,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
           const loose = Object.entries(c.meta)
             .filter(([, m]) => m.status !== 'official')
             .map(([id]) => brandById(id)?.name ?? id)
-          setCatalogNote(`${c.asOf} 확인 · ${c.note}${loose.length ? ` ${loose.join('·')}는 공식 목록을 다 받지 못해 ‘미확인’ 표시가 붙어요.` : ''}`)
+          setCatalogNote(`${c.asOf} 확인 · ${c.note}${loose.length ? ` ${loose.join('·')}는 공식 메뉴 일부만 확인했어요.` : ''}`)
         }
       })
       .catch(() => setCatalog([]))

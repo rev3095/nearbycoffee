@@ -96,20 +96,62 @@ export const BRANDS: Brand[] = [
     tier: 'budget',
     name: '더벤티',
     patterns: ['더벤티', 'theventi'],
-    menus: [{ name: '아메리카노', hot: 1800, ice: 2000 }],
+    menus: [
+      { name: '아메리카노', hot: 1800, ice: 2000 },
+      { name: '카페라떼', hot: 3500, ice: 3500 },
+    ],
   },
-  // ── 아래 브랜드는 가격 미확인: 공식 메뉴판을 확인한 뒤 menus 를 채운다 ──
-  { id: 'mammoth', name: '매머드커피', tier: 'budget', patterns: ['매머드커피', '매머드익스프레스', 'mammoth'], menus: [] },
-  { id: 'hasamdong', name: '하삼동커피', tier: 'budget', patterns: ['하삼동'], menus: [] },
-  { id: 'banapresso', name: '바나프레소', tier: 'budget', patterns: ['바나프레소', 'banapresso'], menus: [] },
-  { id: 'tenpercent', name: '텐퍼센트커피', tier: 'budget', patterns: ['텐퍼센트', 'tenpercent'], menus: [] },
+  // ── 아래 브랜드는 가격 비교표(2026년 9월 기준) 참고가 또는 미확인(menus 비어 있음) ──
+  { id: 'mammoth', name: '매머드커피', tier: 'budget', patterns: ['매머드커피', '매머드익스프레스', 'mammoth'], menus: [{ name: '아메리카노', ice: 1800 }] },
+  {
+    id: 'hasamdong',
+    name: '하삼동커피',
+    tier: 'budget',
+    patterns: ['하삼동'],
+    menus: [
+      { name: '아메리카노', hot: 1800, ice: 1800 },
+      { name: '카페라떼', hot: 2900, ice: 2900 },
+    ],
+  },
+  {
+    id: 'banapresso',
+    name: '바나프레소',
+    tier: 'budget',
+    patterns: ['바나프레소', '바나커피', 'banapresso'],
+    // 공식 홈페이지 테이크아웃 가격 (매장 이용 시 +500원)
+    menus: [
+      { name: '아메리카노', hot: 2000, ice: 2000 },
+      { name: '카페라떼', hot: 3300, ice: 3300 },
+    ],
+  },
+  {
+    id: 'tenpercent',
+    name: '텐퍼센트커피',
+    tier: 'budget',
+    patterns: ['텐퍼센트', 'tenpercent'],
+    menus: [
+      { name: '아메리카노', hot: 2000, ice: 2000 },
+      { name: '카페라떼', hot: 3500, ice: 3500 },
+    ],
+  },
   { id: 'woozy', name: '우지커피', tier: 'budget', patterns: ['우지커피', 'woozy'], menus: [] },
   { id: 'terra', name: '테라커피', tier: 'budget', patterns: ['테라커피'], menus: [] },
   { id: 'gamsung', name: '감성커피', tier: 'budget', patterns: ['감성커피'], menus: [] },
-  { id: 'angelinus', name: '엔제리너스', tier: 'premium', patterns: ['엔제리너스', 'angelinus', 'angel-in-us'], menus: [] },
+  {
+    id: 'angelinus',
+    name: '엔제리너스',
+    tier: 'premium',
+    patterns: ['엔제리너스', 'angelinus', 'angel-in-us'],
+    menus: [
+      { name: '아메리카노', hot: 4700 },
+      { name: '카페라떼', hot: 5200 },
+    ],
+  },
+  { id: 'tomntoms', name: '탐앤탐스', tier: 'premium', patterns: ['탐앤탐스', 'tomntoms'], menus: [] },
+  // 파스쿠찌: 2026-11-02 음료 평균 4.9% 인상 이후 아메리카노 가격 미확인
   { id: 'pascucci', name: '파스쿠찌', tier: 'premium', patterns: ['파스쿠찌', 'pascucci'], menus: [] },
-  { id: 'coffeebean', name: '커피빈', tier: 'premium', patterns: ['커피빈', 'coffeebean'], menus: [] },
-  { id: 'paulbassett', name: '폴바셋', tier: 'premium', patterns: ['폴바셋', 'paulbassett'], menus: [] },
+  { id: 'coffeebean', name: '커피빈', tier: 'premium', patterns: ['커피빈', 'coffeebean'], menus: [{ name: '아메리카노', hot: 5000, ice: 5000 }, { name: '카페라떼', hot: 5900, ice: 5900 }] },
+  { id: 'paulbassett', name: '폴바셋', tier: 'premium', patterns: ['폴바셋', 'paulbassett'], menus: [{ name: '아메리카노', hot: 4700, ice: 4700 }, { name: '카페라떼', hot: 5700, ice: 5700 }] },
 ]
 
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, '')
