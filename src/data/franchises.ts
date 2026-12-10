@@ -148,8 +148,8 @@ export const BRANDS: Brand[] = [
     ],
   },
   { id: 'tomntoms', name: '탐앤탐스', tier: 'premium', patterns: ['탐앤탐스', 'tomntoms'], menus: [] },
-  // 파스쿠찌: 2026-11-02 음료 평균 4.9% 인상 이후 아메리카노 가격 미확인
-  { id: 'pascucci', name: '파스쿠찌', tier: 'premium', patterns: ['파스쿠찌', 'pascucci'], menus: [] },
+  // 파스쿠찌: 2026-11-02 인상(평균 4.9%)에서 아메리카노·카페라떼는 동결 — 2026-12 매장 주문 메뉴판 기준
+  { id: 'pascucci', name: '파스쿠찌', tier: 'premium', patterns: ['파스쿠찌', 'pascucci'], menus: [{ name: '아메리카노', hot: 4700, ice: 4700 }, { name: '카페라떼', hot: 5200, ice: 5200 }] },
   { id: 'coffeebean', name: '커피빈', tier: 'premium', patterns: ['커피빈', 'coffeebean'], menus: [{ name: '아메리카노', hot: 5000, ice: 5000 }, { name: '카페라떼', hot: 5900, ice: 5900 }] },
   { id: 'paulbassett', name: '폴바셋', tier: 'premium', patterns: ['폴바셋', 'paulbassett'], menus: [{ name: '아메리카노', hot: 4700, ice: 4700 }, { name: '카페라떼', hot: 5700, ice: 5700 }] },
 ]
