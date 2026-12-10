@@ -63,26 +63,37 @@ export interface CatalogMenu {
   name: string
   cat: MenuCat
   price?: number
+  /** 공식 홈페이지에서 확인하지 못한 초안 항목 */
+  unverified?: boolean
   flatName: string
 }
 
-let catalogPromise: Promise<{ asOf: string; note: string; menus: CatalogMenu[] }> | null = null
+export interface BrandMeta {
+  /** official=공식 목록 확인, partial=일부만 확인, draft=미확인 초안 */
+  status: 'official' | 'partial' | 'draft'
+  source: string
+  checked: string
+}
 
-/** 브랜드 메뉴 카탈로그 — 4KB 정적 파일, 탭을 처음 열 때 한 번만 받는다 */
+let catalogPromise: Promise<{ asOf: string; note: string; meta: Record<string, BrandMeta>; menus: CatalogMenu[] }> | null = null
+
+/** 브랜드 메뉴 카탈로그 — 공식 홈페이지 메뉴명으로 만든 정적 파일(압축 약 10KB), 탭을 처음 열 때 한 번만 받는다 */
 export function loadCatalog() {
   catalogPromise ??= fetch('/data/menu-catalog.json')
     .then((r) => r.json())
-    .then((doc: { asOf: string; note: string; brands: Record<string, [string, MenuCat, number?][]> }) => ({
+    .then((doc: { asOf: string; note: string; meta?: Record<string, BrandMeta>; brands: Record<string, [string, MenuCat, number?, number?][]> }) => ({
       asOf: doc.asOf,
       note: doc.note,
+      meta: doc.meta ?? {},
       menus: Object.entries(doc.brands).flatMap(([brandId, list]) =>
-        list.map(([name, cat, price]) => ({
+        list.map(([name, cat, price, unverified]) => ({
           id: `${brandId}:${name}`,
           brandId,
           brand: brandById(brandId)?.name ?? brandId,
           name,
           cat,
-          price,
+          price: price || undefined,
+          unverified: !!unverified,
           flatName: flat(name),
         })),
       ),

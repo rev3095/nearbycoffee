@@ -21,7 +21,7 @@ export interface Brand {
  * 앱 안에서 매장별로 덮어쓴 가격이 있으면 그 값이 우선한다.
  * ml 은 기본 사이즈 컵 표기 용량(ICE, 얼음 포함) 추정치다. 브랜드 공식 표기로 확인해 고칠 것.
  */
-export const PRICE_TABLE_AS_OF = '2025년 기준 참고가'
+export const PRICE_TABLE_AS_OF = '2026년 12월 확인 참고가'
 
 export const BRANDS: Brand[] = [
   {

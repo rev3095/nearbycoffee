@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { distanceMeters, formatDistance, won } from '../lib/cafe'
+import { brandById } from '../data/franchises'
 import {
   CATEGORIES,
   CAT_LABEL,
@@ -66,7 +67,12 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
     loadCatalog()
       .then((c) => {
         setCatalog(c.menus)
-        setCatalogNote(`${c.asOf} 기준 · ${c.note}`)
+        {
+          const loose = Object.entries(c.meta)
+            .filter(([, m]) => m.status !== 'official')
+            .map(([id]) => brandById(id)?.name ?? id)
+          setCatalogNote(`${c.asOf} 확인 · ${c.note}${loose.length ? ` ${loose.join('·')}는 공식 목록을 다 받지 못해 ‘미확인’ 표시가 붙어요.` : ''}`)
+        }
       })
       .catch(() => setCatalog([]))
     if (liveSearch) void loadNewMenus().then(setNews)
@@ -322,6 +328,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
                     <b>{m.name}</b>
                     <small>
                       {m.brand} · {CAT_LABEL[m.cat]}
+                      {m.unverified && <em className="menuf__unverified"> · 미확인</em>}
                     </small>
                   </span>
                   <span className="menuf__side">
