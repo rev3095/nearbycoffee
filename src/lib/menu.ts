@@ -65,6 +65,8 @@ export interface CatalogMenu {
   price?: number
   /** 공식 홈페이지에서 확인하지 못한 초안 항목 */
   unverified?: boolean
+  /** 공식 사이트에서 신메뉴로 표시된 항목 */
+  isNew?: boolean
   flatName: string
 }
 
@@ -81,12 +83,13 @@ let catalogPromise: Promise<{ asOf: string; note: string; meta: Record<string, B
 export function loadCatalog() {
   catalogPromise ??= fetch('/data/menu-catalog.json')
     .then((r) => r.json())
-    .then((doc: { asOf: string; note: string; meta?: Record<string, BrandMeta>; brands: Record<string, [string, MenuCat, number?, number?][]> }) => ({
+    .then((doc: { asOf: string; note: string; meta?: Record<string, BrandMeta>; fresh?: Record<string, string[]>; brands: Record<string, [string, MenuCat, number?, number?][]> }) => ({
       asOf: doc.asOf,
       note: doc.note,
       meta: doc.meta ?? {},
-      menus: Object.entries(doc.brands).flatMap(([brandId, list]) =>
-        list.map(([name, cat, price, unverified]) => ({
+      menus: Object.entries(doc.brands).flatMap(([brandId, list]) => {
+        const fresh = new Set(doc.fresh?.[brandId] ?? [])
+        return list.map(([name, cat, price, unverified]) => ({
           id: `${brandId}:${name}`,
           brandId,
           brand: brandById(brandId)?.name ?? brandId,
@@ -94,9 +97,10 @@ export function loadCatalog() {
           cat,
           price: price || undefined,
           unverified: !!unverified,
+          isNew: fresh.has(name),
           flatName: flat(name),
-        })),
-      ),
+        }))
+      }),
     }))
     .catch((e) => {
       catalogPromise = null

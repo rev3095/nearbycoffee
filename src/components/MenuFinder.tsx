@@ -52,6 +52,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
   const [cat, setCat] = useState<MenuCat | 'all'>('all')
   const [sort, setSort] = useState<Sort>('near')
   const [onlyFav, setOnlyFav] = useState(false)
+  const [onlyNew, setOnlyNew] = useState(false)
   const [showRegions, setShowRegions] = useState(false)
   const [limit, setLimit] = useState(12)
 
@@ -105,10 +106,13 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
     return m
   }, [cafes])
 
+  const newCount = useMemo(() => catalog?.filter((m) => m.isNew).length ?? 0, [catalog])
+
   const results = useMemo(() => {
     if (!catalog) return []
     let list = searchCatalog(catalog, q, cat)
     if (onlyFav) list = list.filter((m) => favMenus.includes(m.id))
+    if (onlyNew) list = list.filter((m) => m.isNew)
     const far = Number.MAX_SAFE_INTEGER
     const dist = (m: CatalogMenu) => nearest.get(m.brandId)?.cafe.distance ?? far
     const by: Record<Sort, (a: CatalogMenu, b: CatalogMenu) => number> = {
@@ -117,7 +121,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
       name: (a, b) => a.name.localeCompare(b.name, 'ko'),
     }
     return [...list].sort(by[sort])
-  }, [catalog, q, cat, onlyFav, favMenus, nearest, sort])
+  }, [catalog, q, cat, onlyFav, onlyNew, favMenus, nearest, sort])
 
   const search = (text: string) => {
     const t = text.trim()
@@ -217,6 +221,9 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
           ))}
         </div>
         <div className="menuf__sort">
+          <button type="button" className="chip" aria-selected={onlyNew} onClick={() => setOnlyNew((v) => !v)}>
+            신상 {newCount || ''}
+          </button>
           <button type="button" className="chip" aria-selected={onlyFav} onClick={() => setOnlyFav((v) => !v)}>
             ♥ 찜 {favMenus.length || ''}
           </button>
@@ -229,7 +236,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
       </div>
 
       {/* 검색 전: 신메뉴 소식 */}
-      {!q && !onlyFav && cat === 'all' && (
+      {!q && !onlyFav && !onlyNew && cat === 'all' && (
         <div className="card menuf__block">
           <h3>따끈한 신메뉴</h3>
           {news === null && <p className="detail__note">불러오는 중…</p>}
@@ -299,7 +306,7 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
       {/* 브랜드 메뉴 */}
       <div className="card menuf__block">
         <h3>
-          {q ? `“${q}” 프랜차이즈 메뉴` : onlyFav ? '내가 찜한 메뉴' : '프랜차이즈 메뉴'} <small>{results.length}개</small>
+          {q ? `“${q}” 프랜차이즈 메뉴` : onlyFav ? '내가 찜한 메뉴' : onlyNew ? '공식 신메뉴' : '프랜차이즈 메뉴'} <small>{results.length}개</small>
         </h3>
         {catalog === null && <p className="detail__note">메뉴를 불러오는 중…</p>}
         {catalog && results.length === 0 && (
@@ -325,7 +332,10 @@ export default function MenuFinder({ area, origin, cafes, liveSearch, onSelectCa
                   title={near ? `${near.cafe.name} 보기` : '이 동네에는 지점이 없어요'}
                 >
                   <span className="menuf__main">
-                    <b>{m.name}</b>
+                    <b>
+                      {m.isNew && <em className="menuf__new">NEW</em>}
+                      {m.name}
+                    </b>
                     <small>
                       {m.brand} · {CAT_LABEL[m.cat]}
                       {m.unverified && <em className="menuf__unverified"> · 미확인</em>}
